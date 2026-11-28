@@ -234,3 +234,10 @@ button.chip.on { background: var(--ink); color: var(--paper); border-color: var(
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
+
+/* the large preview is live: hover and cursor effects work inside it */
+.viewer .frame { cursor: default; }
+.viewer .frame iframe { pointer-events: auto; }
+.expand { position: absolute; top: 10px; right: 10px; z-index: 2; border: 0; border-radius: 999px; background: rgba(22, 19, 15, .78); color: var(--paper); font: 500 12.5px var(--sans); padding: 6px 12px; opacity: 0; transition: opacity .25s; }
+.viewer:hover .expand, .expand:focus-visible { opacity: 1; }
+.viewer { position: relative; }

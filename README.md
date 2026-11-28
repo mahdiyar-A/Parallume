@@ -54,7 +54,7 @@ Optional settings in `.env`:
 | Variable | Default | What it does |
 | --- | --- | --- |
 | `PARALLUME_MODEL` | `claude-opus-5-5` | The model every stage uses. |
-| `PARALLUME_EFFORT` | `medium` | Thinking effort for the understand, refine and prompt stages. |
+| `PARALLUME_EFFORT` | `low` | Thinking effort for understanding and refining (prompt writing uses `medium`). Raise it for richer specs at the cost of speed. |
 | `PARALLUME_PREVIEW_EFFORT` | `low` | Effort for previews. The spec already holds the design thinking, so this keeps previews fast. |
 | `PORT` | `4800` | The local port the server listens on. |
 

@@ -36,7 +36,7 @@ test("understand returns three cleaned readings and sends the right request", as
   assert.equal(req.body.fallbacks, "default");
   assert.match(req.headers["anthropic-beta"], /server-side-fallback-2026-07-01/);
   assert.equal(req.body.output_config.format.type, "json_schema");
-  assert.equal(req.body.output_config.effort, "medium");
+  assert.equal(req.body.output_config.effort, "low");
   assert.equal(req.body.system[0].cache_control.type, "ephemeral");
   assert.match(req.body.system[0].text, /generic AI look/);
   assert.equal(req.body.thinking, undefined);
@@ -74,7 +74,7 @@ test("preview streams HTML as NDJSON and ends with done", async () => {
   const req = mock.requests.at(-1);
   assert.equal(req.body.output_config.effort, "low");
   assert.equal(req.body.output_config.format, undefined);
-  assert.match(req.body.messages[0].content, /1280px wide/);
+  assert.match(req.body.messages[0].content, /exactly 1280x800px/);
 });
 
 test("poster previews get the poster canvas", async () => {

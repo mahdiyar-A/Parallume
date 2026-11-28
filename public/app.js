@@ -188,9 +188,8 @@ function openLightbox(html) {
   const c = S.brief.canvas;
   const lb = $("#lightbox"), box = $(".lb-frame", lb);
   const vw = innerWidth * 0.94, vh = innerHeight * 0.9;
-  const web = S.brief.medium === "website";
-  const s = web ? Math.min(1, vw / c.w) : Math.min(vw / c.w, vh / c.h);
-  const h = web ? Math.min(vh / s, 2400) : c.h;
+  const s = Math.min(vw / c.w, vh / c.h);
+  const h = c.h;
   box.style.width = c.w * s + "px";
   box.style.height = h * s + "px";
   box.innerHTML = `<iframe sandbox="allow-scripts" title="Full preview" style="width:${c.w}px;height:${h}px;transform:scale(${s})"></iframe>`;
@@ -317,7 +316,7 @@ function showFocus(changed = []) {
   const kind = b.medium === "app" && b.canvas.w < 1000 ? "app" : b.canvas.h > b.canvas.w ? "portrait" : "";
   stage.innerHTML = `
     <div class="focus${kind ? " narrow" : ""}">
-      <div class="viewer ${kind}">${frameHTML()}</div>
+      <div class="viewer ${kind}">${frameHTML()}<button class="expand" type="button">Full size</button></div>
       <div class="panel">
         <button class="link" type="button" id="back">← All three</button>
         <h2>${esc(r.title)}</h2>
@@ -348,7 +347,7 @@ function showFocus(changed = []) {
 
   const frame = $(".viewer .frame", stage);
   sizer.observe(frame);
-  frame.onclick = () => openLightbox(S.html[r.id]);
+  $(".expand", stage).onclick = () => openLightbox(S.html[r.id]);
   if (S.html[r.id]) { paint(frame, S.html[r.id]); frame.classList.add("done"); }
   else streamPreview(r, frame);
 

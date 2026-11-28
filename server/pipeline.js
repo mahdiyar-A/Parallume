@@ -185,7 +185,14 @@ Do this:
 2. subject, audience, goal: short phrases, inferred sensibly.
 3. heard: 2-6 short phrases for what they explicitly asked for, close to their words. assumed: 2-5 short phrases for what you are filling in.
 4. format: name and exact pixel canvas (website 1280x800, app 390x844, poster 1080x1620, social by platform, e.g. Instagram post 1080x1350, story 1080x1920, YouTube thumbnail 1280x720).
-5. readings: exactly 3, ids "a", "b", "c". They must genuinely disagree with each other (different style movement, palette temperature, type genre, layout and motion), and each must be grounded in this subject, not a generic template.
+5. readings: exactly 3, ids "a", "b", "c", each grounded in this subject, not a generic template. Side by side they must look like three different studios made them. Unless the person fixed one of these, spread them like this:
+   - Ground: one light (paper, white, pale tint), one dark (near-black or deep color), one saturated color field.
+   - Type: one serif-led, one sans or grotesque-led, one expressive display (condensed, wide, script, slab or experimental). Six different families across the three.
+   - Layout: three different archetypes from the layout list (for example editorial grid, full-bleed image hero, broken grid, bento, split, horizontal scroll). Never three centered heroes.
+   - Energy: one quiet and restrained, one confident and graphic, one loud or experimental.
+   - No shared accent color and no two readings from the same style movement.
+   If the person did fix something (for example "dark"), keep it in all three and push the differences harder on the other axes.
+   Invent a plausible, specific brand name, place and real copy when they gave none. Never leave placeholders.
    - title: 2-4 evocative words, not just a movement name.
    - plain: one sentence in everyday words, no jargon, describing what it would feel like to see it.
    - whyFits: one sentence tying it to their words.
@@ -194,10 +201,10 @@ Do this:
    - spec.layout: a named pattern with specifics. composition: how the eye travels.
    - spec.motion: named techniques with parameters; for poster and social, describe the implied motion and how it would animate as a story or reel.
    - spec.texture, spec.imagery: what surfaces and visuals, and how they are made.
-   - spec.signature: the one idea people would remember.
+   - spec.signature: the one idea people would remember, something a template site would never do (an unexpected interaction, a typographic stunt, a material or metaphor taken from the subject). Make at least one of the three a wildcard that goes further than they asked while still fitting.
 6. question: the single question whose answer would most change the design, with 3-4 answer chips of 1-4 words. Use text "" and chips [] if they were specific enough.`);
 
-  const out = await run({ content: lines.join("\n"), schema: UNDERSTAND, effort: process.env.PARALLUME_EFFORT || "medium", maxTokens: 20000 });
+  const out = await run({ content: lines.join("\n"), schema: UNDERSTAND, effort: process.env.PARALLUME_EFFORT || "low", maxTokens: 20000 });
   const ids = ["a", "b", "c"];
   out.readings = (out.readings || []).slice(0, 3).map((r, i) => cleanReading(r, ids[i]));
   if (out.readings.length === 0) throw new UserError("No directions came back. Try again.", 502);
@@ -231,7 +238,7 @@ Changes:
 ${asks.map((a) => "- " + a).join("\n")}
 
 Return the updated reading with the same id, and "changed": 2-5 short phrases saying what you changed.`;
-  const out = await run({ content, schema: REFINE, effort: process.env.PARALLUME_EFFORT || "medium", maxTokens: 12000 });
+  const out = await run({ content, schema: REFINE, effort: process.env.PARALLUME_EFFORT || "low", maxTokens: 12000 });
   out.reading = cleanReading(out.reading, reading.id);
   return out;
 }
@@ -241,14 +248,14 @@ export async function preview(body, onText) {
   if (!brief || !reading) throw new UserError("Nothing to preview.");
   const c = canvasFor(brief);
   const canvas = {
-    website: `The page is ${c.w}px wide. Build the navigation, a hero that fills the first ${c.h}px, and one or two more sections below it. The body scrolls vertically.`,
+    website: `html and body are exactly ${c.w}x${c.h}px with overflow hidden. Show only the first screen of the site: navigation and an art-directed hero, with the top edge of the next section peeking in at the bottom so it reads as a real page.`,
     app: `One app screen. html and body are exactly ${c.w}x${c.h}px with overflow hidden. ${c.w < 1000 ? "Draw an iOS status bar (9:41, signal, battery) with CSS/SVG. No device frame." : "Desktop app window content, no browser chrome."}`,
     poster: `html and body are exactly ${c.w}x${c.h}px with overflow hidden; the whole composition lives inside. It is a printed poster: subtle ambient motion is fine, but it must read as a finished static piece.`,
     social: `html and body are exactly ${c.w}x${c.h}px with overflow hidden; the whole composition lives inside. It must read at thumbnail size. Subtle ambient motion is fine.`,
   }[brief.medium] || "";
 
   const content = `STAGE: preview
-Build this design direction as one finished, self-contained HTML document so the person can see what it means.
+Build a concept prototype of this design direction as one self-contained HTML document. It is not the final implementation. It is the hero shot a top studio would put in its pitch deck: glamorous, art-directed, with a clearly defined UI style, so the person instantly feels what this direction is and wants it.
 
 ${describe(brief)}
 ${canvas}
@@ -262,10 +269,15 @@ Rules:
 - Fonts: load the spec's families from Google Fonts with a <link>. Nothing else external: no images, icon fonts or scripts. Make every visual from CSS (gradients, shapes, blend modes, clip-path), inline SVG and typography. No emoji.
 - Real, specific copy for this subject. Never lorem ipsum or placeholder text.
 - Use the exact palette hex values. Execute the signature idea fully; it is what people will remember.
-- Motion as specified, using transform and opacity. Nobody scrolls this preview, so first-screen animations start on load. Put motion inside @media (prefers-reduced-motion: no-preference).
+- It must feel alive, not like a screenshot:
+  - An entrance on load (staggered, 500-900ms) for the first screen.
+  - At least one continuous ambient motion that keeps running on the first screen without interaction (drifting gradient or light, slow marquee, rotating or floating shapes, pulsing live badge, ticking counter or clock), matching the spec's motion.
+  - Real interactive states: hover on every link, button and card (transform, color, underline or reveal), plus one cursor-reactive detail (parallax tilt, spotlight or magnetic button) driven by a few lines of JS.
+  - Live-feeling details where they fit the subject (open-now status, a countdown, a live count, a working tab or filter toggle).
+  - Use transform and opacity, and put motion inside @media (prefers-reduced-motion: no-preference).
 - Avoid everything in the generic AI look list.
-- Keep it tight (roughly 150-300 lines) and make it look finished and striking, like a studio portfolio piece.`;
-  return run({ content, effort: process.env.PARALLUME_PREVIEW_EFFORT || "low", maxTokens: 32000, onText });
+- Be economical so it arrives fast: about 100-180 lines, compact CSS, short SVG paths, no repeated boilerplate. Spend everything on composition, typography at dramatic scale, the signature idea and the motion. Polished UI details (buttons, chips, cards, nav) should show the design system clearly. It should stop someone scrolling.`;
+  return run({ content, effort: process.env.PARALLUME_PREVIEW_EFFORT || "low", maxTokens: 24000, onText });
 }
 
 export async function prompt(body) {
