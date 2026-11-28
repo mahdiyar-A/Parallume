@@ -1,0 +1,311 @@
+// The four model calls behind Parallume: understand, refine, preview, prompt.
+// One cached system prompt (role + design knowledge) is shared by all of them,
+// so after the first call every stage reads the knowledge from cache.
+
+import Anthropic from "@anthropic-ai/sdk";
+import { MEDIA, TARGETS, knowledge } from "./lexicon.js";
+
+export class UserError extends Error {
+  constructor(message, status = 400) {
+    super(message);
+    this.status = status;
+  }
+}
+
+const FALLBACK_BETA = "server-side-fallback-2026-07-01";
+let useFallbacks = process.env.PARALLUME_FALLBACKS !== "off";
+let client;
+
+function api() {
+  if (!process.env.ANTHROPIC_API_KEY) throw new UserError("Add ANTHROPIC_API_KEY to the .env file, then restart.", 503);
+  client ??= new Anthropic();
+  return client;
+}
+
+export const model = () => process.env.PARALLUME_MODEL || "claude-opus-5-5";
+
+const SYSTEM = `You are Parallume, a senior art director. People describe what they want badly: vague words, half ideas, no design vocabulary. You translate that into precise professional design language that other AI tools (code generators and image generators) can execute exactly.
+
+How you work:
+- Be specific: exact hex values, real Google Fonts family names, px sizes, ms timings, named layout patterns and style movements.
+- Keep what the person said explicitly. Interpret only what they left vague, and say what you assumed.
+- Every direction is authored for this subject and audience, built around one memorable signature idea, not a pile of effects.
+- Never fall back on the generic AI look listed below unless the person explicitly asks for it.
+- Text must stay readable: at least 4.5:1 contrast for body text.
+
+${knowledge()}`;
+
+// ---------- one model call ----------
+
+async function run({ content, schema, effort, maxTokens, onText }) {
+  const params = {
+    model: model(),
+    max_tokens: maxTokens,
+    system: [{ type: "text", text: SYSTEM, cache_control: { type: "ephemeral" } }],
+    messages: [{ role: "user", content }],
+    output_config: { effort, ...(schema ? { format: { type: "json_schema", schema } } : {}) },
+  };
+  const attempt = async (fallbacks) => {
+    const stream = fallbacks
+      ? api().beta.messages.stream({ ...params, betas: [FALLBACK_BETA], fallbacks: "default" })
+      : api().messages.stream(params);
+    if (onText) {
+      for await (const ev of stream) {
+        if (ev.type === "content_block_delta" && ev.delta.type === "text_delta") onText(ev.delta.text);
+      }
+    }
+    return stream.finalMessage();
+  };
+
+  let msg;
+  try {
+    msg = await attempt(useFallbacks);
+  } catch (err) {
+    // If this account or region can't use the fallback beta, carry on without it.
+    if (useFallbacks && err instanceof Anthropic.BadRequestError && /fallback|beta/i.test(err.message)) {
+      useFallbacks = false;
+      msg = await attempt(false);
+    } else throw err;
+  }
+
+  if (msg.stop_reason === "refusal") throw new UserError("The model declined this one. Try wording it differently.", 422);
+  const text = msg.content.filter((b) => b.type === "text").map((b) => b.text).join("");
+  if (schema) {
+    if (msg.stop_reason === "max_tokens") throw new UserError("The answer ran out of room. Try again.", 502);
+    try {
+      return JSON.parse(text);
+    } catch {
+      throw new UserError("The model returned something unreadable. Try again.", 502);
+    }
+  }
+  return text;
+}
+
+// ---------- schemas ----------
+
+const str = { type: "string" };
+const int = { type: "integer" };
+const arr = (items) => ({ type: "array", items });
+const obj = (props) => ({ type: "object", properties: props, required: Object.keys(props), additionalProperties: false });
+const MEDIUM = { type: "string", enum: Object.keys(MEDIA) };
+const COLOR = obj({ hex: str, name: str, role: str });
+
+const SPEC = obj({
+  style: str,
+  palette: arr(COLOR),
+  typography: obj({ display: str, body: str, treatment: str }),
+  layout: str,
+  composition: str,
+  motion: str,
+  texture: str,
+  signature: str,
+  imagery: str,
+});
+const READING = obj({ id: str, title: str, plain: str, whyFits: str, spec: SPEC });
+
+const UNDERSTAND = obj({
+  medium: MEDIUM,
+  mediumOptions: arr(MEDIUM),
+  subject: str,
+  audience: str,
+  goal: str,
+  heard: arr(str),
+  assumed: arr(str),
+  format: obj({ name: str, width: int, height: int }),
+  question: obj({ text: str, chips: arr(str) }),
+  readings: arr(READING),
+});
+
+const REFINE = obj({ reading: READING, changed: arr(str) });
+
+const PROMPT = obj({
+  prompts: arr(obj({ target: { type: "string", enum: Object.keys(TARGETS) }, prompt: str })),
+  styleKit: obj({
+    palette: arr(COLOR),
+    fonts: arr(obj({ name: str, role: str, note: str })),
+    keywords: arr(str),
+    motion: str,
+  }),
+  avoid: arr(str),
+});
+
+// ---------- helpers ----------
+
+const clip = (s, n) => String(s ?? "").slice(0, n);
+const HEX = /^#[0-9a-f]{6}$/i;
+
+export function canvasFor(brief) {
+  const f = brief.format || {};
+  const ok = (n) => Number.isInteger(n) && n >= 200 && n <= 2400;
+  if (brief.medium === "website") return { w: 1280, h: 800 };
+  if (brief.medium === "app") return ok(f.width) && f.width >= 1000 ? { w: 1440, h: 900 } : { w: 390, h: 844 };
+  if (ok(f.width) && ok(f.height)) return { w: f.width, h: f.height };
+  return brief.medium === "poster" ? { w: 1080, h: 1620 } : { w: 1080, h: 1350 };
+}
+
+function describe(brief) {
+  const m = MEDIA[brief.medium] || MEDIA.website;
+  const c = canvasFor(brief);
+  return [
+    `Their words: """${clip(brief.text, 2000)}"""`,
+    `Medium: ${m.label}. Canvas: ${c.w}x${c.h}px${brief.format?.name ? ` (${brief.format.name})` : ""}.`,
+    `Subject: ${clip(brief.subject, 300)}. Audience: ${clip(brief.audience, 300)}. Goal: ${clip(brief.goal, 300)}.`,
+    brief.heard?.length ? `They asked for: ${brief.heard.map((s) => clip(s, 120)).join("; ")}.` : "",
+    brief.assumed?.length ? `Assumed: ${brief.assumed.map((s) => clip(s, 120)).join("; ")}.` : "",
+  ].filter(Boolean).join("\n");
+}
+
+function cleanReading(r, id) {
+  const spec = r.spec || {};
+  return {
+    ...r,
+    id,
+    spec: { ...spec, palette: (spec.palette || []).filter((c) => HEX.test(c.hex)).slice(0, 7) },
+  };
+}
+
+// ---------- stages ----------
+
+export async function understand(body) {
+  const text = clip(body.text, 2000).trim();
+  if (!text) throw new UserError("Tell me what you want to make.");
+  const lines = ["STAGE: understand", `The person wrote: """${text}"""`];
+  if (MEDIA[body.medium]) lines.push(`They confirmed the medium: ${body.medium}. Use it.`);
+  for (const a of (body.answers || []).slice(0, 6)) lines.push(`Asked "${clip(a.q, 200)}", they answered: "${clip(a.a, 200)}".`);
+  if (body.rejected) {
+    lines.push(
+      `You already offered: ${(body.rejected.titles || []).map((t) => clip(t, 80)).join("; ")}. None of them fit.`,
+      `What they said is off: """${clip(body.rejected.feedback, 600) || "(nothing specific)"}""".`,
+      "Offer three new readings that move clearly away from those and answer the feedback."
+    );
+  }
+  lines.push(`
+Do this:
+1. medium: website, app, poster or social. If it is ambiguous, pick the likeliest and put the other plausible ones in mediumOptions (otherwise leave it empty).
+2. subject, audience, goal: short phrases, inferred sensibly.
+3. heard: 2-6 short phrases for what they explicitly asked for, close to their words. assumed: 2-5 short phrases for what you are filling in.
+4. format: name and exact pixel canvas (website 1280x800, app 390x844, poster 1080x1620, social by platform, e.g. Instagram post 1080x1350, story 1080x1920, YouTube thumbnail 1280x720).
+5. readings: exactly 3, ids "a", "b", "c". They must genuinely disagree with each other (different style movement, palette temperature, type genre, layout and motion), and each must be grounded in this subject, not a generic template.
+   - title: 2-4 evocative words, not just a movement name.
+   - plain: one sentence in everyday words, no jargon, describing what it would feel like to see it.
+   - whyFits: one sentence tying it to their words.
+   - spec.palette: 4-6 colors, exact hex, a short name, and a role (background, surface, text, accent, secondary...).
+   - spec.typography: display and body are real Google Fonts family names (exact spelling). Do not use Inter, Roboto, Arial, Open Sans, Poppins or Montserrat unless they asked. treatment: sizes, weights, case, tracking.
+   - spec.layout: a named pattern with specifics. composition: how the eye travels.
+   - spec.motion: named techniques with parameters; for poster and social, describe the implied motion and how it would animate as a story or reel.
+   - spec.texture, spec.imagery: what surfaces and visuals, and how they are made.
+   - spec.signature: the one idea people would remember.
+6. question: the single question whose answer would most change the design, with 3-4 answer chips of 1-4 words. Use text "" and chips [] if they were specific enough.`);
+
+  const out = await run({ content: lines.join("\n"), schema: UNDERSTAND, effort: process.env.PARALLUME_EFFORT || "medium", maxTokens: 20000 });
+  const ids = ["a", "b", "c"];
+  out.readings = (out.readings || []).slice(0, 3).map((r, i) => cleanReading(r, ids[i]));
+  if (out.readings.length === 0) throw new UserError("No directions came back. Try again.", 502);
+  out.mediumOptions = (out.mediumOptions || []).filter((m) => m !== out.medium);
+  out.text = text;
+  out.canvas = canvasFor(out);
+  return out;
+}
+
+export async function refine(body) {
+  const { brief, reading, changes = {} } = body;
+  if (!brief || !reading) throw new UserError("Pick a direction first.");
+  const asks = [];
+  if (Array.isArray(changes.palette) && changes.palette.length) {
+    const p = changes.palette.filter((c) => HEX.test(c.hex)).map((c) => `${c.hex} as ${clip(c.role, 40)}`);
+    if (p.length) asks.push(`They set the palette by hand: ${p.join(", ")}. Use these hex values exactly; adjust only what is needed to keep text readable.`);
+  }
+  if (Array.isArray(changes.tweaks) && changes.tweaks.length) asks.push(`Tweaks: ${changes.tweaks.map((t) => clip(t, 40)).join(", ")}.`);
+  if (changes.note) asks.push(`Their note: """${clip(changes.note, 800)}"""`);
+  if (!asks.length) throw new UserError("Change something first.");
+
+  const content = `STAGE: refine
+Adjust this design direction to their changes. Keep everything they did not ask to change, including the signature idea unless the change requires a new one.
+
+${describe(brief)}
+
+Current direction:
+${JSON.stringify(reading)}
+
+Changes:
+${asks.map((a) => "- " + a).join("\n")}
+
+Return the updated reading with the same id, and "changed": 2-5 short phrases saying what you changed.`;
+  const out = await run({ content, schema: REFINE, effort: process.env.PARALLUME_EFFORT || "medium", maxTokens: 12000 });
+  out.reading = cleanReading(out.reading, reading.id);
+  return out;
+}
+
+export async function preview(body, onText) {
+  const { brief, reading } = body;
+  if (!brief || !reading) throw new UserError("Nothing to preview.");
+  const c = canvasFor(brief);
+  const canvas = {
+    website: `The page is ${c.w}px wide. Build the navigation, a hero that fills the first ${c.h}px, and one or two more sections below it. The body scrolls vertically.`,
+    app: `One app screen. html and body are exactly ${c.w}x${c.h}px with overflow hidden. ${c.w < 1000 ? "Draw an iOS status bar (9:41, signal, battery) with CSS/SVG. No device frame." : "Desktop app window content, no browser chrome."}`,
+    poster: `html and body are exactly ${c.w}x${c.h}px with overflow hidden; the whole composition lives inside. It is a printed poster: subtle ambient motion is fine, but it must read as a finished static piece.`,
+    social: `html and body are exactly ${c.w}x${c.h}px with overflow hidden; the whole composition lives inside. It must read at thumbnail size. Subtle ambient motion is fine.`,
+  }[brief.medium] || "";
+
+  const content = `STAGE: preview
+Build this design direction as one finished, self-contained HTML document so the person can see what it means.
+
+${describe(brief)}
+${canvas}
+
+Direction "${clip(reading.title, 80)}":
+${JSON.stringify(reading.spec)}
+
+Rules:
+- Output only the HTML document, starting with <!doctype html>. No markdown fences, no commentary.
+- All CSS in one <style>. Any JS in one <script> at the end, vanilla only.
+- Fonts: load the spec's families from Google Fonts with a <link>. Nothing else external: no images, icon fonts or scripts. Make every visual from CSS (gradients, shapes, blend modes, clip-path), inline SVG and typography. No emoji.
+- Real, specific copy for this subject. Never lorem ipsum or placeholder text.
+- Use the exact palette hex values. Execute the signature idea fully; it is what people will remember.
+- Motion as specified, using transform and opacity. Nobody scrolls this preview, so first-screen animations start on load. Put motion inside @media (prefers-reduced-motion: no-preference).
+- Avoid everything in the generic AI look list.
+- Keep it tight (roughly 150-300 lines) and make it look finished and striking, like a studio portfolio piece.`;
+  return run({ content, effort: process.env.PARALLUME_PREVIEW_EFFORT || "low", maxTokens: 32000, onText });
+}
+
+export async function prompt(body) {
+  const { brief, reading } = body;
+  if (!brief || !reading) throw new UserError("Pick a direction first.");
+  const targets = (MEDIA[brief.medium] || MEDIA.website).targets;
+  const c = canvasFor(brief);
+  const content = `STAGE: prompt
+Write the prompts the person will paste into other AI tools to get this exact design.
+
+${describe(brief)}
+
+Chosen direction "${clip(reading.title, 80)}":
+${JSON.stringify(reading.spec)}
+
+Targets, in this order: ${targets.map((t) => `${t} (${TARGETS[t].label})`).join(", ")}.
+
+For each target write one prompt in that tool's preferred style (see "How each target AI wants to be prompted"). Each prompt stands on its own and covers: what it is and who it is for; the medium and exact size (${c.w}x${c.h}px${brief.format?.name ? `, ${brief.format.name}` : ""}); the layout or composition from top to bottom; exact palette hex values with roles; exact font families with sizes and weights; the signature idea; real copy to use; and a final line naming what to avoid.
+- Code targets also get: sections and components, motion with parameters, responsive behavior, accessibility (contrast, focus states, reduced motion) and single-file output.
+- Image targets also get: lighting, rendering and mood, text in quotes kept short, and the aspect ratio in the tool's own syntax.
+
+styleKit: the palette with a short human name per color; fonts (name, role, a one-line note on why they pair); 6-10 keywords a designer would search with; motion in one line.
+avoid: 5-8 things this design must not turn into (the generic patterns most tempting for this request plus pitfalls specific to this direction), each under 10 words.`;
+  const out = await run({ content, schema: PROMPT, effort: process.env.PARALLUME_EFFORT || "medium", maxTokens: 24000 });
+  const order = new Map(targets.map((t, i) => [t, i]));
+  out.prompts = (out.prompts || [])
+    .filter((p) => order.has(p.target))
+    .sort((a, b) => order.get(a.target) - order.get(b.target))
+    .map((p) => ({ ...p, label: TARGETS[p.target].label, kind: TARGETS[p.target].kind }));
+  out.styleKit.palette = (out.styleKit.palette || []).filter((c) => HEX.test(c.hex));
+  return out;
+}
+
+export function describeError(err) {
+  if (err instanceof UserError) return { status: err.status, message: err.message };
+  if (err instanceof Anthropic.AuthenticationError) return { status: 401, message: "The API key was rejected. Check ANTHROPIC_API_KEY in .env." };
+  if (err instanceof Anthropic.PermissionDeniedError) return { status: 403, message: "This API key can't use that model. Set PARALLUME_MODEL in .env." };
+  if (err instanceof Anthropic.NotFoundError) return { status: 404, message: `Model "${model()}" wasn't found. Set PARALLUME_MODEL in .env.` };
+  if (err instanceof Anthropic.RateLimitError) return { status: 429, message: "Rate limited. Wait a moment and try again." };
+  if (err instanceof Anthropic.APIError) return { status: 502, message: `The model service had a problem (${err.status ?? "network"}). Try again.` };
+  console.error(err);
+  return { status: 500, message: "Something broke on our side. Try again." };
+}

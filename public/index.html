@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Parallume — say it badly, we'll design it</title>
+<meta name="description" content="Describe a design in your own words. Parallume shows you what you mean, lets you shape it, and writes the precise prompt for the AI tool you use.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><circle cx='16' cy='16' r='13' fill='%23E4442B'/><circle cx='16' cy='16' r='6' fill='%23F3EFE6'/></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600&family=Instrument+Serif:ital@0;1&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+<header class="top">
+  <a class="mark" href="/" aria-label="Parallume, start over"><span class="dot"></span>Parallume</a>
+</header>
+
+<main>
+  <section id="ask" class="view">
+    <h1 class="hero"><span class="line"><span>Say it badly.</span></span><span class="line"><em>We'll design it</em></span></h1>
+    <form id="askForm" class="ask" autocomplete="off">
+      <label class="sr" for="askInput">What do you want to make?</label>
+      <textarea id="askInput" rows="1" maxlength="2000" spellcheck="true"></textarea>
+      <button type="submit" class="go" aria-label="Show me">Show me <span aria-hidden="true">→</span></button>
+    </form>
+    <p id="keyNote" class="keynote" hidden>Add <code>ANTHROPIC_API_KEY</code> to <code>.env</code> and restart the server.</p>
+    <div class="translate" aria-hidden="true"><span class="from"></span><span class="arrow">→</span><span class="to"></span></div>
+    <p class="tries">Try
+      <button type="button" data-try="a website for my bakery, fancy but not snobby">a fancy bakery site</button>
+      <button type="button" data-try="poster for my friend's techno night, dark but fun, kinda weird">a techno poster</button>
+      <button type="button" data-try="app screen for tracking my plants, cute and calm">a plant app</button>
+      <button type="button" data-try="instagram post announcing our cafe's new matcha, make it pop">a cafe post</button>
+    </p>
+  </section>
+
+  <section id="work" class="view" hidden>
+    <div class="said">
+      <p id="saidText" class="said-text"></p>
+      <button type="button" id="editSaid" class="link">Edit</button>
+    </div>
+    <div id="heard" class="heard"></div>
+    <div id="stage" class="stage"></div>
+  </section>
+</main>
+
+<div id="lightbox" class="lightbox" hidden>
+  <button type="button" class="close" aria-label="Close">×</button>
+  <div class="lb-frame"></div>
+</div>
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+<script type="module" src="/app.js"></script>
+</body>
+</html>
