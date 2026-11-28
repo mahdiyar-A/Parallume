@@ -143,13 +143,9 @@ button.chip.on { background: var(--ink); color: var(--paper); border-color: var(
   background: linear-gradient(110deg, var(--paper-2) 30%, #F7F3EB 50%, var(--paper-2) 70%) 0 0 / 250% 100%; animation: sweep 1.8s linear infinite;
 }
 .frame.has-paint .shimmer { opacity: 0; }
-.frame .ticker {
-  position: absolute; left: 0; right: 0; bottom: 0; padding: 26px 12px 10px; font: 10.5px/1.45 var(--mono); color: #EDE7DC;
-  background: linear-gradient(transparent, rgba(22, 19, 15, .86) 35%); white-space: pre; overflow: hidden; max-height: 92px;
-  transition: opacity .6s; pointer-events: none;
-}
-.frame .ticker b { color: var(--red); font-weight: 500; }
-.frame.done .ticker { opacity: 0; }
+.frame .progress { position: absolute; left: 0; right: 0; bottom: 0; height: 2px; background: rgba(22, 19, 15, .08); transition: opacity .6s; }
+.frame .progress i { display: block; height: 100%; width: 0; background: var(--red); transition: width .6s var(--ease); }
+.frame.done .progress { opacity: 0; }
 .frame .err { position: absolute; inset: 0; display: grid; place-items: center; text-align: center; padding: 20px; font-size: 14px; color: var(--ink-2); background: var(--paper-2); }
 .frame .err button { margin-top: 10px; }
 

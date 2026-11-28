@@ -82,7 +82,7 @@ function frameHTML(extra = "") {
     <div class="shimmer"></div>
     <iframe sandbox="allow-scripts" title="Design preview" tabindex="-1"></iframe>
     <iframe sandbox="allow-scripts" title="Design preview" tabindex="-1"></iframe>
-    <div class="ticker"></div>
+    <div class="progress"><i></i></div>
   </div>`;
 }
 
@@ -130,7 +130,8 @@ async function streamPreview(reading, frame) {
   frame.classList.remove("done");
   sizer.observe(frame);
   let raw = "", last = 0, timer = null;
-  const ticker = $(".ticker", frame);
+  const bar = $(".progress i", frame);
+  bar.style.width = "0%";
   const render = () => {
     timer = null;
     last = Date.now();
@@ -160,8 +161,7 @@ async function streamPreview(reading, frame) {
         const ev = JSON.parse(line);
         if (ev.t === "d") {
           raw += ev.v;
-          const tail = raw.slice(-420).split("\n").slice(-5).join("\n");
-          ticker.innerHTML = `<b>drafting</b>  ${esc(raw.length.toLocaleString())} chars\n${esc(tail)}`;
+          bar.style.width = Math.min(96, 4 + raw.length / 110) + "%";
           if (!timer) timer = setTimeout(render, Math.max(0, 1600 - (Date.now() - last)));
         } else if (ev.t === "error") failed = ev.message;
       }
