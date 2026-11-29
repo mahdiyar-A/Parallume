@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Little Jungle · Pot Party</title>
+<link href="https://fonts.googleapis.com/css2?family=Shrikhand&family=Fredoka:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root { --bg: #FFD23F; --jungle: #1F3D2B; --coral: #FF7A59; --leaf: #6BCB77; --cream: #FFF8E7; }
+  * { box-sizing: border-box; margin: 0; }
+  html, body { width: 390px; height: 844px; overflow: hidden; }
+  body { background: var(--bg); color: var(--jungle); font: 500 15px/1.35 "Fredoka", sans-serif; position: relative; }
+  body::before { content: ""; position: absolute; inset: 0; background: radial-gradient(circle at 20% 15%, rgba(255, 248, 231, .6) 0 60px, transparent 61px), radial-gradient(circle at 90% 55%, rgba(255, 248, 231, .45) 0 90px, transparent 91px); }
+  .status { position: relative; height: 50px; padding: 16px 28px 0; display: flex; justify-content: space-between; font: 600 15px "Fredoka"; }
+  .status svg { height: 12px; }
+
+  header { position: relative; padding: 6px 22px 0; display: flex; justify-content: space-between; align-items: center; }
+  h1 { font: 400 30px/1 "Shrikhand", cursive; letter-spacing: -.01em; }
+  .streak { display: flex; align-items: center; gap: 6px; padding: 8px 14px 8px 10px; background: var(--jungle); color: var(--cream); border-radius: 999px; font: 700 15px "Fredoka"; }
+  .streak svg { width: 18px; height: 22px; }
+  .sub { position: relative; padding: 8px 22px 0; font: 500 15px "Fredoka"; }
+
+  .track { position: relative; margin-top: 18px; height: 430px; }
+  .pal { position: absolute; top: 0; width: 270px; height: 420px; border-radius: 36px; border: 3px solid var(--jungle); box-shadow: 0 6px 0 var(--jungle); display: flex; flex-direction: column; align-items: center; padding-top: 22px; transition: transform .5s cubic-bezier(.3, 1.4, .5, 1); }
+  .p1 { left: 60px; background: var(--cream); z-index: 3; }
+  .p0 { left: -230px; background: var(--leaf); transform: scale(.88) rotate(-4deg); }
+  .p2 { left: 350px; background: var(--coral); transform: scale(.88) rotate(4deg); }
+  .bubble { position: relative; max-width: 220px; padding: 10px 14px; background: var(--jungle); color: var(--cream); border-radius: 18px 18px 18px 4px; font: 600 14px/1.3 "Fredoka"; }
+  .pot { width: 210px; height: 230px; margin-top: 10px; }
+  .pal h2 { font: 400 32px/1 "Shrikhand"; margin-top: 4px; }
+  .pal small { font: 600 13px "Fredoka"; opacity: .75; }
+  .eye { transform-box: fill-box; transform-origin: center; }
+  .drop { position: absolute; width: 10px; height: 14px; border-radius: 50% 50% 50% 50% / 60% 60% 40% 40%; background: #5BC0EB; pointer-events: none; z-index: 6; }
+
+  .cta { position: relative; display: flex; gap: 10px; padding: 0 22px; margin-top: 6px; }
+  .dots { position: relative; display: flex; justify-content: center; gap: 6px; margin-top: 4px; }
+  .dots i { width: 8px; height: 8px; border-radius: 50%; background: var(--jungle); opacity: .25; }
+  .dots i.on { width: 22px; border-radius: 6px; opacity: 1; }
+  .next { position: relative; display: flex; gap: 8px; padding: 18px 22px 0; }
+  .next span { flex: 1; padding: 8px 10px; border-radius: 14px; background: var(--cream); border: 2px solid var(--jungle); font: 600 12px/1.2 "Fredoka"; }
+  .next b { display: block; font: 700 14px "Fredoka"; }
+  .btn { flex: 1; height: 58px; border-radius: 20px; border: 3px solid var(--jungle); box-shadow: 0 5px 0 var(--jungle); background: var(--coral); color: var(--cream); font: 700 18px "Fredoka"; cursor: pointer; transition: transform .12s, box-shadow .12s; }
+  .btn:active, .btn:hover { transform: translateY(3px); box-shadow: 0 2px 0 var(--jungle); }
+  .btn.alt { flex: 0 0 58px; background: var(--cream); color: var(--jungle); font-size: 22px; }
+
+  nav { position: absolute; left: 16px; right: 16px; bottom: 22px; height: 70px; border-radius: 26px; background: var(--jungle); display: flex; justify-content: space-around; align-items: center; }
+  nav a { width: 50px; height: 50px; border-radius: 18px; display: grid; place-items: center; color: var(--bg); text-decoration: none; transition: background .2s; }
+  nav a.on { background: var(--bg); color: var(--jungle); }
+  nav a:hover { background: rgba(255, 210, 63, .25); }
+  nav svg { width: 24px; height: 24px; }
+
+  @media (prefers-reduced-motion: no-preference) {
+    header, .sub { animation: bounce .7s cubic-bezier(.3, 1.6, .5, 1) both; }
+    .p1 { animation: drop .8s .1s cubic-bezier(.3, 1.6, .5, 1) both; }
+    .cta { animation: bounce .7s .3s cubic-bezier(.3, 1.6, .5, 1) both; }
+    .p1 .pot { animation: wiggle 2.6s ease-in-out infinite; transform-origin: 50% 100%; }
+    .eye { animation: blink 4s infinite; }
+    .streak svg { animation: flick 1.2s ease-in-out infinite; transform-origin: 50% 100%; }
+    @keyframes bounce { from { opacity: 0; transform: translateY(20px) scale(.95); } }
+    @keyframes drop { from { opacity: 0; transform: translateY(-60px); } }
+    @keyframes wiggle { 0%, 100% { transform: rotate(-2deg); } 50% { transform: rotate(2deg); } }
+    @keyframes blink { 0%, 94%, 100% { transform: scaleY(1); } 96% { transform: scaleY(.1); } }
+    @keyframes flick { 50% { transform: scale(1.12) rotate(4deg); } }
+  }
+</style>
+</head>
+<body>
+  <div class="status"><span>9:41</span><svg viewBox="0 0 64 12" aria-hidden="true"><rect x="0" y="7" width="3" height="5" rx="1" fill="#1F3D2B"/><rect x="5" y="5" width="3" height="7" rx="1" fill="#1F3D2B"/><rect x="10" y="2" width="3" height="10" rx="1" fill="#1F3D2B"/><rect x="15" y="0" width="3" height="12" rx="1" fill="#1F3D2B"/><rect x="38" y="1" width="22" height="10" rx="3" fill="none" stroke="#1F3D2B"/><rect x="40" y="3" width="15" height="6" rx="1.5" fill="#1F3D2B"/></svg></div>
+  <header>
+    <h1>Pot Party</h1>
+    <div class="streak"><svg viewBox="0 0 18 22" aria-hidden="true"><path d="M9 1c1 5 7 7 7 13a7 7 0 0 1-14 0c0-3 2-5 3-7 0 3 1 4 2 4 0-4 0-7 2-10z" fill="#FF7A59"/><path d="M9 11c1 2 3 3 3 5a3 3 0 0 1-6 0c0-2 2-3 3-5z" fill="#FFD23F"/></svg><span id="streak">12</span> days</div>
+  </header>
+  <p class="sub">3 pals are being dramatic today.</p>
+
+  <section class="track">
+    <article class="pal p0"><h2>Goldie</h2></article>
+    <article class="pal p1">
+      <p class="bubble" id="say">I'm WILTING. Okay, not really. But water me?</p>
+      <svg class="pot" viewBox="0 0 210 230" aria-hidden="true">
+        <g id="leaves"><path d="M105 120C96 76 60 52 26 58c6 36 40 58 79 62z" fill="#6BCB77" stroke="#1F3D2B" stroke-width="3"/><path d="M105 120c10-46 46-72 82-66-6 38-42 62-82 66z" fill="#6BCB77" stroke="#1F3D2B" stroke-width="3"/><path d="M105 120c-6-42 0-76 18-100-26 18-34 64-18 100z" fill="#6BCB77" stroke="#1F3D2B" stroke-width="3"/><path d="M52 66l22 16M160 62l-20 18M118 34l-6 30" stroke="#1F3D2B" stroke-width="3" stroke-linecap="round"/></g>
+        <path d="M44 120h122l-14 100H58z" fill="#FF7A59" stroke="#1F3D2B" stroke-width="3" stroke-linejoin="round"/>
+        <rect x="36" y="112" width="138" height="22" rx="8" fill="#FF7A59" stroke="#1F3D2B" stroke-width="3"/>
+        <ellipse class="eye" cx="84" cy="166" rx="7" ry="9" fill="#1F3D2B"/><ellipse class="eye" cx="126" cy="166" rx="7" ry="9" fill="#1F3D2B"/>
+        <circle cx="70" cy="182" r="7" fill="#FFF8E7" opacity=".5"/><circle cx="140" cy="182" r="7" fill="#FFF8E7" opacity=".5"/>
+        <path id="mouth" d="M96 190q9-8 18 0" stroke="#1F3D2B" stroke-width="3.5" fill="none" stroke-linecap="round"/>
+      </svg>
+      <h2>Monty</h2>
+      <small id="since">Monstera · 9 days since a drink</small>
+    </article>
+    <article class="pal p2"><h2>Prickles</h2></article>
+  </section>
+
+  <div class="dots"><i></i><i class="on"></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+  <div class="cta"><button class="btn" id="water" type="button">Water Monty</button><button class="btn alt" type="button" aria-label="Next pal">→</button></div>
+  <div class="next"><span><b>Goldie</b>tomorrow</span><span><b>Basil</b>Saturday</span><span><b>Prickles</b>in 3 weeks</span></div>
+
+  <nav>
+    <a class="on" href="#" aria-label="Pals"><svg viewBox="0 0 24 24"><path d="M12 21V11M12 11C11 6 7 4 3 5c1 4 5 6 9 6zm0 0c1-5 5-7 9-6-1 4-5 6-9 6z" stroke="currentColor" stroke-width="2.2" fill="none" stroke-linejoin="round"/></svg></a>
+    <a href="#" aria-label="Calendar"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="4" stroke="currentColor" stroke-width="2.2" fill="none"/><path d="M3 10h18M8 3v4M16 3v4" stroke="currentColor" stroke-width="2.2"/></svg></a>
+    <a href="#" aria-label="Add a pal"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg></a>
+    <a href="#" aria-label="Me"><svg viewBox="0 0 24 24"><circle cx="12" cy="9" r="4" stroke="currentColor" stroke-width="2.2" fill="none"/><path d="M4 21c1-5 15-5 16 0" stroke="currentColor" stroke-width="2.2" fill="none"/></svg></a>
+  </nav>
+
+<script>
+  // Watering: drops fall, Monty cheers up, the streak goes up.
+  const btn = document.getElementById("water"), pal = document.querySelector(".p1");
+  const water = () => {
+    const r = pal.getBoundingClientRect();
+    for (let i = 0; i < 14; i++) {
+      const d = document.createElement("i");
+      d.className = "drop";
+      d.style.left = r.left + 60 + Math.random() * 150 + "px";
+      d.style.top = r.top + 40 + "px";
+      document.body.appendChild(d);
+      d.animate([{ transform: "translateY(0)", opacity: 1 }, { transform: `translateY(${120 + Math.random() * 60}px)`, opacity: 0 }], { duration: 700 + Math.random() * 400, delay: i * 40, easing: "ease-in" }).onfinish = () => d.remove();
+    }
+    setTimeout(() => {
+      document.getElementById("mouth").setAttribute("d", "M92 186q13 14 26 0");
+      document.getElementById("say").textContent = "Ahh. I feel like a whole new leaf.";
+      document.getElementById("streak").textContent = "13";
+      btn.textContent = "Monty is happy!";
+      document.getElementById("since").textContent = "Monstera · watered just now";
+    }, 700);
+  };
+  btn.addEventListener("click", water);
+  setTimeout(water, 2200);
+  // Monty's eyes follow the cursor.
+  const eyes = document.querySelectorAll(".eye");
+  addEventListener("mousemove", (e) => {
+    const dx = ((e.clientX / innerWidth) - .5) * 6, dy = ((e.clientY / innerHeight) - .5) * 6;
+    eyes.forEach((el) => (el.style.translate = `${dx}px ${dy}px`));
+  });
+</script>
+</body>
+</html>

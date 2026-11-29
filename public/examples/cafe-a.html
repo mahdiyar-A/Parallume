@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Kettle &amp; Kin · Ceremony</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=Zen+Kaku+Gothic+New:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+  :root { --paper: #F6F3EA; --tea: #2E3B1F; --matcha: #8DB600; --foam: #C9D6A3; --seal: #E94F37; }
+  * { box-sizing: border-box; margin: 0; }
+  html, body { width: 1080px; height: 1350px; overflow: hidden; }
+  body { background: var(--paper); color: var(--tea); font: 400 24px/1.5 "Zen Kaku Gothic New", sans-serif; position: relative; }
+  body::before { content: ""; position: absolute; inset: 0; opacity: .5; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='f'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2'/%3E%3CfeColorMatrix values='0 0 0 0 .18 0 0 0 0 .23 0 0 0 0 .12 0 0 0 .07 0'/%3E%3C/filter%3E%3Crect width='240' height='240' filter='url(%23f)'/%3E%3C/svg%3E"); pointer-events: none; }
+
+  header { position: absolute; top: 64px; left: 72px; right: 72px; display: flex; justify-content: space-between; font: 500 18px "Zen Kaku Gothic New"; letter-spacing: .28em; text-transform: uppercase; }
+  header span:last-child { color: var(--matcha); }
+
+  h1 { position: absolute; top: 150px; left: 60px; font: 400 312px/.82 "DM Serif Display", serif; letter-spacing: -.035em; }
+  h1 span { display: block; }
+  h1 em { font-style: italic; color: var(--matcha); }
+
+  .dot { position: absolute; left: 600px; top: 300px; width: 400px; height: 400px; }
+  .dot .ring { position: absolute; inset: -56px; width: calc(100% + 112px); height: calc(100% + 112px); }
+  .dot .ring text { font: 500 19px "Zen Kaku Gothic New"; letter-spacing: .34em; fill: #2E3B1F; text-transform: uppercase; }
+  .dot .bowl { position: absolute; inset: 0; border-radius: 50%; overflow: hidden; background: var(--foam); box-shadow: 0 40px 60px -30px rgba(46, 59, 31, .55); }
+  .dot img { width: 100%; height: 100%; object-fit: cover; transform: scale(1.35); display: block; }
+
+  .seal { position: absolute; left: 878px; top: 610px; width: 132px; height: 132px; display: grid; place-items: center; background: var(--seal); color: var(--paper); border-radius: 18px; transform: rotate(8deg); font: 400 46px/1 "DM Serif Display"; box-shadow: inset 0 0 0 6px var(--seal), inset 0 0 0 9px var(--paper); filter: url(#rough); }
+  .seal small { display: block; margin-top: 4px; font: 700 13px "Zen Kaku Gothic New"; letter-spacing: .3em; text-align: center; }
+
+  .kanji { position: absolute; right: 72px; top: 820px; writing-mode: vertical-rl; font: 700 96px/1 "Zen Kaku Gothic New"; color: var(--tea); letter-spacing: .1em; }
+
+  .copy { position: absolute; top: 800px; left: 72px; width: 640px; }
+  .copy p { font: 400 30px/1.45 "Zen Kaku Gothic New"; }
+  .copy p b { font-weight: 700; }
+  .tags { display: flex; gap: 12px; margin-top: 28px; }
+  .tags span { padding: 10px 20px; border: 1.5px solid var(--tea); border-radius: 999px; font: 500 18px "Zen Kaku Gothic New"; letter-spacing: .08em; transition: background .3s, color .3s; }
+  .tags span:hover { background: var(--tea); color: var(--paper); }
+
+  .ritual { position: absolute; left: 72px; right: 220px; top: 1080px; display: grid; grid-template-columns: repeat(3, 1fr); border-top: 1.5px solid var(--tea); }
+  .ritual div { padding: 20px 20px 0 0; }
+  .ritual small { font: 700 15px "Zen Kaku Gothic New"; letter-spacing: .2em; color: var(--matcha); }
+  .ritual b { display: block; font: 400 44px/1.1 "DM Serif Display"; }
+  .ritual i { font: italic 400 18px "Zen Kaku Gothic New"; opacity: .7; font-style: normal; }
+
+  footer { position: absolute; left: 72px; right: 72px; bottom: 56px; display: flex; justify-content: space-between; font: 500 18px "Zen Kaku Gothic New"; letter-spacing: .14em; text-transform: uppercase; }
+
+  @media (prefers-reduced-motion: no-preference) {
+    h1 span { animation: rise 1.1s cubic-bezier(.2, .8, .2, 1) both; }
+    h1 span + span { animation-delay: .12s; }
+    .dot { animation: settle 1.4s .2s cubic-bezier(.2, .8, .2, 1) both; }
+    .dot .ring { animation: turn 40s linear infinite; }
+    .dot img { animation: whisk 24s linear infinite; }
+    .seal { animation: stamp .5s 1s cubic-bezier(.3, 1.6, .5, 1) both; }
+    .copy, .ritual, .kanji { animation: rise 1s .5s cubic-bezier(.2, .8, .2, 1) both; }
+    .dot:hover img { animation-duration: 3s; }
+    @keyframes rise { from { opacity: 0; transform: translateY(40px); } }
+    @keyframes settle { from { opacity: 0; transform: scale(.6) rotate(-40deg); } }
+    @keyframes turn { to { transform: rotate(360deg); } }
+    @keyframes whisk { to { transform: scale(1.35) rotate(360deg); } }
+    @keyframes stamp { from { opacity: 0; transform: rotate(8deg) scale(2.4); } }
+  }
+</style>
+</head>
+<body>
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true"><filter id="rough"><feTurbulence type="fractalNoise" baseFrequency=".05" numOctaves="2" seed="3"/><feDisplacementMap in="SourceGraphic" scale="5"/></filter></svg>
+
+  <header><span>Kettle &amp; Kin</span><span>New this week</span></header>
+
+  <h1><span>Mat</span><span><em>cha</em></span></h1>
+
+  <div class="dot">
+    <svg class="ring" viewBox="0 0 512 512" aria-hidden="true"><defs><path id="circ" d="M256 256m-238 0a238 238 0 1 1 476 0a238 238 0 1 1-476 0"/></defs><text><textPath href="#circ">Stone ground in Uji · Whisked by hand · Poured over ice · New at Kettle &amp; Kin · </textPath></text></svg>
+    <div class="bowl"><img src="https://images.unsplash.com/photo-1717398804982-cebba247dfd4?w=1100&amp;q=80" data-photo="matcha in a white bowl seen from above" alt="A bowl of whisked matcha seen from above"></div>
+  </div>
+
+  <div class="seal"><div>New<small>抹茶</small></div></div>
+
+  <div class="copy">
+    <p>Our new <b>iced matcha latte</b>. Ceremonial grade, whisked to order, poured over cold oat milk. Grassy, a little sweet, very green.</p>
+    <div class="tags"><span>Hot or iced</span><span>Oat or whole</span><span>$6.50</span></div>
+  </div>
+
+  <p class="kanji">抹茶</p>
+
+  <section class="ritual">
+    <div><small>01</small><b>Sift</b><i>no lumps, ever</i></div>
+    <div><small>02</small><b>Whisk</b><i>forty seconds, by hand</i></div>
+    <div><small>03</small><b>Pour</b><i>over oat milk and ice</i></div>
+  </section>
+
+  <footer><span>22 Alder Street</span><span>From Monday · 7am</span></footer>
+</body>
+</html>

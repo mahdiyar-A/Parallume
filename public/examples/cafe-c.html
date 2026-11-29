@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Kettle &amp; Kin · Matcha Pop!</title>
+<link href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=DM+Sans:opsz,wght@9..40,500;9..40,700;9..40,800&display=swap" rel="stylesheet">
+<style>
+  :root { --pink: #FF5FA2; --matcha: #7AC74F; --ink: #1D1A3A; --cream: #FFF4D6; --lemon: #FFD400; }
+  * { box-sizing: border-box; margin: 0; }
+  html, body { width: 1080px; height: 1350px; overflow: hidden; }
+  body { background: var(--pink); color: var(--ink); font: 700 22px/1.3 "DM Sans", sans-serif; position: relative; }
+  .tone { position: absolute; inset: -40px; background-image: radial-gradient(#1D1A3A 28%, transparent 30%); background-size: 26px 26px; opacity: .16; -webkit-mask-image: radial-gradient(circle at 50% 58%, transparent 26%, #000 70%); mask-image: radial-gradient(circle at 50% 58%, transparent 26%, #000 70%); transition: transform .4s ease-out; }
+
+  .frame { position: absolute; inset: 0; width: 1080px; height: 1350px; pointer-events: none; z-index: 5; }
+  .frame text { font: 400 34px "Dela Gothic One"; fill: #FFF4D6; letter-spacing: .04em; }
+
+  h1 { position: absolute; top: 112px; left: 0; right: 0; text-align: center; font: 400 158px/.92 "Dela Gothic One", sans-serif; color: var(--cream); text-shadow: 8px 8px 0 #1D1A3A; letter-spacing: -.01em; -webkit-text-stroke: 4px #1D1A3A; paint-order: stroke fill; z-index: 2; }
+  h1 span { display: block; color: var(--matcha); }
+
+  .stage { position: absolute; left: 260px; top: 470px; width: 560px; height: 560px; perspective: 900px; z-index: 1; }
+  .disc { position: absolute; inset: 0; border-radius: 50%; background: var(--cream); border: 8px solid #1D1A3A; box-shadow: 16px 16px 0 #1D1A3A; overflow: hidden; transition: transform .4s ease-out; }
+  .disc img { position: absolute; left: 47%; top: 47%; width: 140%; transform: translate(-50%, -50%); mix-blend-mode: multiply; display: block; }
+  .disc::after { content: ""; position: absolute; inset: 0; background: radial-gradient(#FF5FA2 26%, transparent 28%) 0 0 / 16px 16px; opacity: .25; -webkit-mask-image: linear-gradient(200deg, transparent 50%, #000 90%); mask-image: linear-gradient(200deg, transparent 50%, #000 90%); }
+
+  .burst { position: absolute; left: 726px; top: 420px; width: 250px; height: 250px; z-index: 3; }
+  .burst svg { width: 100%; height: 100%; }
+  .burst b { position: absolute; inset: 0; display: grid; place-items: center; font: 400 54px/1 "Dela Gothic One"; color: var(--ink); transform: rotate(-12deg); }
+
+  .say { position: absolute; left: 118px; top: 560px; padding: 16px 22px; background: var(--cream); border: 5px solid #1D1A3A; border-radius: 26px; font: 400 32px/1 "Dela Gothic One"; transform: rotate(-8deg); z-index: 3; box-shadow: 6px 6px 0 #1D1A3A; }
+  .say::after { content: ""; position: absolute; right: -26px; bottom: 14px; border: 14px solid transparent; border-left: 24px solid #1D1A3A; }
+
+  .bubbles { position: absolute; inset: 0; pointer-events: none; z-index: 4; }
+  .bubbles i { position: absolute; border-radius: 50%; border: 4px solid #1D1A3A; background: var(--cream); }
+
+  .bottom { position: absolute; left: 110px; right: 110px; top: 1090px; display: flex; justify-content: space-between; align-items: center; z-index: 2; }
+  .price { width: 150px; height: 150px; border-radius: 50%; background: var(--lemon); border: 6px solid #1D1A3A; box-shadow: 8px 8px 0 #1D1A3A; display: grid; place-items: center; text-align: center; font: 400 44px/1 "Dela Gothic One"; transform: rotate(-6deg); }
+  .price small { display: block; font: 800 15px "DM Sans"; letter-spacing: .08em; text-transform: uppercase; }
+  .where { text-align: right; font: 800 26px/1.25 "DM Sans"; color: var(--ink); }
+  .where b { display: inline-block; margin-bottom: 8px; padding: 6px 16px; background: var(--ink); color: var(--cream); font: 400 30px/1.1 "Dela Gothic One"; transform: rotate(2deg); }
+
+  @media (prefers-reduced-motion: no-preference) {
+    h1 { animation: slam .6s cubic-bezier(.3, 1.6, .5, 1) both; }
+    h1 span { animation: slam .6s .12s cubic-bezier(.3, 1.6, .5, 1) both; }
+    .stage { animation: pop .7s .25s cubic-bezier(.3, 1.6, .5, 1) both; }
+    .burst svg { animation: spin 14s linear infinite; }
+    .burst { animation: pop .5s .7s cubic-bezier(.3, 1.8, .5, 1) both; }
+    .say { animation: pop .5s .9s cubic-bezier(.3, 1.8, .5, 1) both; }
+    .bottom { animation: up .6s .5s cubic-bezier(.3, 1.4, .5, 1) both; }
+    .price { animation: wobble 2.4s ease-in-out infinite; }
+    @keyframes slam { from { opacity: 0; transform: scale(1.6); } }
+    @keyframes pop { from { opacity: 0; transform: scale(.3); } }
+    @keyframes up { from { opacity: 0; transform: translateY(50px); } }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    @keyframes wobble { 50% { transform: rotate(6deg) scale(1.05); } }
+  }
+</style>
+</head>
+<body>
+  <div class="tone" id="tone"></div>
+
+  <svg class="frame" viewBox="0 0 1080 1350" aria-hidden="true">
+    <rect x="0" y="0" width="1080" height="1350" fill="none" stroke="#1D1A3A" stroke-width="140"/>
+    <path id="edge" d="M60 35 H1020 A25 25 0 0 1 1045 60 V1290 A25 25 0 0 1 1020 1315 H60 A25 25 0 0 1 35 1290 V60 A25 25 0 0 1 60 35 Z" fill="none"/>
+    <text dy="12"><textPath href="#edge" id="marq">MATCHA ✦ MATCHA ✦ MATCHA ✦ MATCHA ✦ MATCHA ✦ MATCHA ✦ MATCHA ✦ MATCHA ✦ MATCHA ✦ MATCHA ✦ MATCHA ✦ MATCHA ✦ MATCHA ✦ MATCHA ✦ MATCHA ✦ MATCHA ✦ MATCHA ✦ MATCHA ✦ MATCHA ✦ MATCHA ✦ MATCHA ✦ MATCHA ✦ <animate attributeName="startOffset" from="0" to="-230" dur="3s" repeatCount="indefinite"/></textPath></text>
+  </svg>
+
+  <h1>Iced<span>matcha!</span></h1>
+
+  <div class="stage"><div class="disc" id="disc"><img src="https://images.unsplash.com/photo-1717398804998-ad2d48822518?w=1100&amp;q=80" data-photo="iced matcha latte in a clear cup on white" alt="An iced matcha latte"></div></div>
+
+  <div class="burst"><svg viewBox="0 0 200 200" aria-hidden="true"><path d="M100 4l14 30 31-14 1 34 33 5-17 29 26 22-31 13 9 32-33-6-6 33-27-20-27 20-6-33-33 6 9-32-31-13 26-22-17-29 33-5 1-34 31 14z" fill="#FFD400" stroke="#1D1A3A" stroke-width="6" stroke-linejoin="round"/></svg><b>NEW!</b></div>
+
+  <p class="say">So green!</p>
+
+  <div class="bubbles" id="bubbles"></div>
+
+  <div class="bottom">
+    <div class="price"><div>$6<small>this week</small></div></div>
+    <p class="where"><b>Kettle &amp; Kin</b><br>22 Alder St · from Monday</p>
+  </div>
+
+<script>
+  // Bubbles float up out of the cup and pop.
+  const box = document.getElementById("bubbles");
+  const blow = () => {
+    const b = document.createElement("i"), s = 18 + Math.random() * 34;
+    b.style.width = b.style.height = s + "px";
+    b.style.left = 500 + Math.random() * 80 + "px";
+    b.style.top = 560 + "px";
+    box.appendChild(b);
+    const dx = (Math.random() - .5) * 360, dy = -200 - Math.random() * 220;
+    b.animate([
+      { transform: "translate(0, 0) scale(.3)", opacity: 1 },
+      { transform: `translate(${dx * .9}px, ${dy * .9}px) scale(1)`, opacity: 1, offset: .85 },
+      { transform: `translate(${dx}px, ${dy}px) scale(1.8)`, opacity: 0 }
+    ], { duration: 1600 + Math.random() * 900, easing: "cubic-bezier(.2, .7, .3, 1)" }).onfinish = () => b.remove();
+  };
+  setInterval(blow, 260);
+  // The cup tilts toward the cursor and the dots drift the other way.
+  const disc = document.getElementById("disc"), tone = document.getElementById("tone");
+  addEventListener("mousemove", (e) => {
+    const x = (e.clientX / innerWidth) - .5, y = (e.clientY / innerHeight) - .5;
+    disc.style.transform = `rotateY(${x * 16}deg) rotateX(${-y * 16}deg)`;
+    tone.style.transform = `translate(${-x * 30}px, ${-y * 30}px)`;
+  });
+</script>
+</body>
+</html>

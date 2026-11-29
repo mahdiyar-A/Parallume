@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Little Jungle · Night Terrarium</title>
+<link href="https://fonts.googleapis.com/css2?family=Lexend:wght@300;500;700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root { --bg: #0E1A16; --glass: #1A2B25; --glow: #7CF5C4; --mist: #E6F2EC; --lichen: #5C7A6E; }
+  * { box-sizing: border-box; margin: 0; }
+  html, body { width: 390px; height: 844px; overflow: hidden; }
+  body { background: radial-gradient(420px 420px at 50% 300px, #1A2B25, #0E1A16 70%); color: var(--mist); font: 300 14px/1.4 "Lexend", sans-serif; position: relative; }
+  .status { height: 50px; padding: 16px 28px 0; display: flex; justify-content: space-between; font: 500 15px "Lexend"; }
+  .status svg { height: 12px; }
+  header { padding: 8px 24px 0; display: flex; justify-content: space-between; align-items: end; }
+  header h1 { font: 700 26px "Lexend"; letter-spacing: -.02em; }
+  header p { font: 400 11px "IBM Plex Mono"; color: var(--lichen); text-align: right; }
+
+  .ring { position: relative; width: 300px; height: 300px; margin: 8px auto 0; }
+  .ring svg.orbit { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .dot { fill: var(--lichen); }
+  .dot.dry { fill: var(--glow); filter: drop-shadow(0 0 6px #7CF5C4); }
+  .jar { position: absolute; left: 75px; top: 70px; width: 150px; height: 170px; }
+  .water-level { transition: y .6s ease, height .6s ease; }
+  .center { position: absolute; left: 0; right: 0; top: 304px; text-align: center; }
+  .center b { display: block; font: 700 34px/1 "Lexend"; color: var(--glow); font-variant-numeric: tabular-nums; }
+  .center small { font: 400 11px "IBM Plex Mono"; color: var(--lichen); letter-spacing: .08em; text-transform: uppercase; }
+
+  .hold { display: block; margin: 72px auto 0; width: 220px; height: 54px; border-radius: 27px; border: 1px solid var(--glow); background: linear-gradient(90deg, rgba(124, 245, 196, .28) var(--p, 0%), transparent var(--p, 0%)); color: var(--glow); font: 500 14px "Lexend"; letter-spacing: .02em; cursor: pointer; transition: box-shadow .3s; }
+  .hold:hover { box-shadow: 0 0 24px -4px rgba(124, 245, 196, .6); }
+
+  .list { margin: 22px 16px 0; border-radius: 22px; background: rgba(26, 43, 37, .7); border: 1px solid rgba(124, 245, 196, .12); }
+  .row { display: grid; grid-template-columns: 10px 1fr auto; gap: 14px; align-items: center; padding: 14px 18px; border-bottom: 1px solid rgba(92, 122, 110, .25); transition: background .2s; }
+  .row:last-child { border-bottom: 0; }
+  .row:hover { background: rgba(124, 245, 196, .05); }
+  .row i { width: 10px; height: 10px; border-radius: 50%; background: var(--glow); box-shadow: 0 0 10px var(--glow); }
+  .row.ok i { background: var(--lichen); box-shadow: none; }
+  .row b { font: 500 15px "Lexend"; }
+  .row small { display: block; font: 400 11px "IBM Plex Mono"; color: var(--lichen); }
+  .row span { font: 500 13px "IBM Plex Mono"; color: var(--glow); }
+  .row.ok span { color: var(--lichen); }
+
+  nav { position: absolute; left: 0; right: 0; bottom: 0; height: 84px; display: flex; justify-content: space-around; padding-top: 14px; border-top: 1px solid rgba(92, 122, 110, .3); background: rgba(14, 26, 22, .92); }
+  nav a { font: 500 11px "Lexend"; color: var(--lichen); text-decoration: none; display: grid; justify-items: center; gap: 4px; }
+  nav a.on { color: var(--glow); }
+  nav a::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+  .fly { position: absolute; width: 3px; height: 3px; border-radius: 50%; background: var(--glow); box-shadow: 0 0 8px var(--glow); pointer-events: none; }
+
+  @media (prefers-reduced-motion: no-preference) {
+    header, .ring, .hold, .list { animation: in .8s cubic-bezier(.2, .8, .2, 1) both; }
+    .ring { animation-delay: .1s; } .hold { animation-delay: .2s; } .list { animation-delay: .3s; }
+    .orbit g { animation: spin 60s linear infinite; transform-origin: 150px 150px; }
+    .dot.dry { animation: pulse 1.6s ease-in-out infinite; }
+    .sway { animation: sway 5s ease-in-out infinite; transform-origin: 75px 150px; }
+    .fly { animation: drift var(--d) ease-in-out infinite alternate; }
+    @keyframes in { from { opacity: 0; transform: translateY(14px); } }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    @keyframes pulse { 50% { opacity: .35; } }
+    @keyframes sway { 50% { transform: rotate(3deg); } }
+    @keyframes drift { to { transform: translate(var(--x), var(--y)); opacity: .2; } }
+  }
+</style>
+</head>
+<body>
+  <div class="status"><span>9:41</span><svg viewBox="0 0 64 12" aria-hidden="true"><rect x="0" y="7" width="3" height="5" rx="1" fill="#E6F2EC"/><rect x="5" y="5" width="3" height="7" rx="1" fill="#E6F2EC"/><rect x="10" y="2" width="3" height="10" rx="1" fill="#E6F2EC"/><rect x="15" y="0" width="3" height="12" rx="1" fill="#E6F2EC"/><rect x="38" y="1" width="22" height="10" rx="3" fill="none" stroke="#E6F2EC"/><rect x="40" y="3" width="15" height="6" rx="1.5" fill="#E6F2EC"/></svg></div>
+  <header><h1>Little Jungle</h1><p>THU 21:14<br>HUMIDITY 48%</p></header>
+
+  <section class="ring">
+    <svg class="orbit" viewBox="0 0 300 300" aria-hidden="true">
+      <circle cx="150" cy="150" r="138" fill="none" stroke="#1A2B25" stroke-width="1"/>
+      <circle cx="150" cy="150" r="138" fill="none" stroke="#7CF5C4" stroke-width="2" stroke-dasharray="4 10" opacity=".35"/>
+      <g id="dots"></g>
+    </svg>
+    <svg class="jar" viewBox="0 0 150 170" aria-hidden="true">
+      <defs><clipPath id="jc"><path d="M30 30h90v8c18 10 26 30 26 56 0 40-26 70-71 70S4 134 4 94c0-26 8-46 26-56z"/></clipPath></defs>
+      <g clip-path="url(#jc)">
+        <rect class="water-level" id="lvl" x="0" y="138" width="150" height="40" fill="#7CF5C4" opacity=".22"/>
+        <g class="sway"><path d="M75 150C70 120 50 100 34 98c4 22 20 40 41 52z" fill="#5C7A6E"/><path d="M75 150c6-34 26-56 44-58-4 26-22 46-44 58z" fill="#7CF5C4" opacity=".85"/><path d="M75 150c-2-30 2-58 12-80-14 14-20 50-12 80z" fill="#5C7A6E"/></g>
+      </g>
+      <path d="M30 30h90v8c18 10 26 30 26 56 0 40-26 70-71 70S4 134 4 94c0-26 8-46 26-56z" fill="none" stroke="#E6F2EC" stroke-opacity=".5" stroke-width="2"/>
+      <rect x="26" y="18" width="98" height="14" rx="5" fill="#1A2B25" stroke="#5C7A6E"/>
+    </svg>
+    <div class="center"><b id="count">3 thirsty</b><small>of 12 plants</small></div>
+  </section>
+
+  <button class="hold" id="hold" type="button">Hold to water all three</button>
+
+  <section class="list">
+    <div class="row"><i></i><div><b>Monty</b><small>Monstera · soil 12%</small></div><span>9d</span></div>
+    <div class="row"><i></i><div><b>Fernando</b><small>Boston fern · soil 19%</small></div><span>6d</span></div>
+    <div class="row"><i></i><div><b>Pip</b><small>Pilea · soil 24%</small></div><span>5d</span></div>
+  </section>
+
+  <nav><a class="on" href="#">Jar</a><a href="#">Plants</a><a href="#">Light</a><a href="#">You</a></nav>
+
+<script>
+  // Every plant is a dot on the ring; thirsty ones glow.
+  const g = document.getElementById("dots");
+  for (let i = 0; i < 12; i++) {
+    const a = (i / 12) * Math.PI * 2 - Math.PI / 2;
+    const c = document.createElementNS("http://www.w3.org/2000/svg", "circle");
+    c.setAttribute("cx", 150 + Math.cos(a) * 138);
+    c.setAttribute("cy", 150 + Math.sin(a) * 138);
+    c.setAttribute("r", i % 4 === 1 ? 7 : 5);
+    c.setAttribute("class", "dot" + (i % 4 === 1 ? " dry" : ""));
+    g.appendChild(c);
+  }
+  // Holding the button fills the jar, then the thirsty dots calm down.
+  const hold = document.getElementById("hold"), lvl = document.getElementById("lvl"), count = document.getElementById("count");
+  let p = 0, timer = null;
+  const set = () => {
+    hold.style.setProperty("--p", p + "%");
+    lvl.setAttribute("y", 138 - p);
+    lvl.setAttribute("height", 40 + p);
+  };
+  const done = () => {
+    document.querySelectorAll(".dot.dry").forEach((d) => d.classList.remove("dry"));
+    document.querySelectorAll(".row").forEach((r) => { r.classList.add("ok"); r.querySelector("span").textContent = "now"; });
+    count.textContent = "All happy";
+    hold.textContent = "Watered · see you Sunday";
+  };
+  const start = () => { clearInterval(timer); timer = setInterval(() => { p = Math.min(100, p + 3); set(); if (p >= 100) { clearInterval(timer); done(); } }, 30); };
+  const stop = () => { clearInterval(timer); if (p < 100) timer = setInterval(() => { p = Math.max(0, p - 4); set(); if (!p) clearInterval(timer); }, 30); };
+  hold.addEventListener("pointerdown", start);
+  hold.addEventListener("pointerup", stop);
+  hold.addEventListener("pointerleave", stop);
+  // Fireflies drifting in the dark.
+  for (let i = 0; i < 9; i++) {
+    const f = document.createElement("i");
+    f.className = "fly";
+    f.style.left = 30 + Math.random() * 330 + "px";
+    f.style.top = 90 + Math.random() * 300 + "px";
+    f.style.setProperty("--x", (Math.random() - .5) * 80 + "px");
+    f.style.setProperty("--y", (Math.random() - .5) * 80 + "px");
+    f.style.setProperty("--d", 3 + Math.random() * 4 + "s");
+    document.body.appendChild(f);
+  }
+  // The jar tilts a little with the cursor.
+  const jar = document.querySelector(".jar");
+  addEventListener("mousemove", (e) => { jar.style.transform = `rotate(${((e.clientX / innerWidth) - .5) * 6}deg)`; });
+</script>
+</body>
+</html>

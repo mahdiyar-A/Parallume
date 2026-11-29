@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Kettle &amp; Kin · Green Hour</title>
+<link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@400;700;900&family=Figtree:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  @property --fill { syntax: "<percentage>"; inherits: true; initial-value: 0%; }
+  :root { --roast: #0C0F0A; --neon: #B6FF3B; --milk: #F2F2EC; --moss: #2B3325; --smoke: #8A9180; }
+  * { box-sizing: border-box; margin: 0; }
+  html, body { width: 1080px; height: 1350px; overflow: hidden; }
+  body { background: var(--roast); color: var(--milk); font: 400 22px/1.45 "Figtree", sans-serif; position: relative; }
+
+  .photo { position: absolute; left: 0; top: 0; bottom: 0; width: 620px; overflow: hidden; }
+  .photo img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 50%; display: block; filter: saturate(1.1) contrast(1.05); }
+  .photo::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, transparent 55%, #0C0F0A 100%), linear-gradient(0deg, rgba(12, 15, 10, .7), transparent 40%); }
+  .photo figcaption { position: absolute; left: 56px; bottom: 56px; z-index: 2; font: 700 16px "Unbounded"; letter-spacing: .18em; text-transform: uppercase; color: var(--neon); }
+
+  .col { position: absolute; left: 660px; right: 64px; top: 64px; bottom: 56px; display: flex; flex-direction: column; }
+  .brand { display: flex; justify-content: space-between; font: 600 16px "Figtree"; letter-spacing: .24em; text-transform: uppercase; color: var(--smoke); }
+  .brand b { color: var(--milk); }
+
+  h1 { margin-top: 120px; font: 900 98px/.92 "Unbounded", sans-serif; letter-spacing: -.03em; text-transform: uppercase; color: transparent; background: linear-gradient(0deg, #B6FF3B var(--fill), #2B3325 var(--fill)); -webkit-background-clip: text; background-clip: text; }
+  .drink { margin-top: 36px; font: 700 40px/1.1 "Figtree"; }
+  .drink span { color: var(--neon); }
+  .note { margin-top: 16px; color: var(--smoke); font: 400 22px/1.45 "Figtree"; }
+  .price { margin-top: 30px; }
+  .price b { font: 700 66px/1 "Unbounded"; color: var(--neon); letter-spacing: -.03em; }
+  .price small { display: block; margin-top: 8px; font: 500 18px "Figtree"; color: var(--smoke); }
+  .hour { margin-top: auto; padding: 20px 22px; border-radius: 18px; background: var(--moss); border: 1px solid rgba(182, 255, 59, .25); }
+  .hour b { display: block; font: 700 18px "Unbounded"; color: var(--neon); letter-spacing: .04em; }
+  .hour p { margin-top: 6px; font: 500 19px/1.35 "Figtree"; }
+  .foot { margin-top: 26px; display: flex; justify-content: space-between; align-items: center; font: 500 17px/1.35 "Figtree"; color: var(--smoke); }
+  .go { white-space: nowrap; padding: 14px 24px; border-radius: 999px; background: var(--neon); color: var(--roast); font: 700 16px "Unbounded"; text-decoration: none; transition: transform .2s, box-shadow .2s; }
+  .go:hover { transform: translateY(-3px); box-shadow: 0 10px 30px -8px rgba(182, 255, 59, .7); }
+
+  .liquid { position: absolute; left: 0; right: 0; bottom: 0; height: 0; pointer-events: none; z-index: 3; mix-blend-mode: screen; background: linear-gradient(180deg, rgba(182, 255, 59, .22), rgba(182, 255, 59, .07)); }
+  .liquid svg.surface { position: absolute; left: -40px; top: -18px; width: calc(100% + 80px); height: 36px; transform-origin: 50% 50%; transition: transform .6s cubic-bezier(.3, 1.4, .5, 1); }
+  .liquid .tag { position: absolute; right: 64px; top: -46px; font: 700 13px "Unbounded"; letter-spacing: .16em; color: var(--neon); }
+  .cube { position: absolute; width: 74px; height: 74px; border: 2px solid rgba(242, 242, 236, .45); border-radius: 16px; background: rgba(242, 242, 236, .05); }
+  .bub { position: absolute; bottom: 0; width: 10px; height: 10px; border-radius: 50%; border: 2px solid rgba(182, 255, 59, .7); }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .liquid { animation: pour 3.2s .4s cubic-bezier(.4, 0, .2, 1) forwards; }
+    h1 { animation: fill 3.2s .4s cubic-bezier(.4, 0, .2, 1) forwards; }
+    .surface path { animation: wave 3s ease-in-out infinite alternate; }
+    .cube { animation: bob 4s ease-in-out infinite alternate; }
+    .bub { animation: up var(--d) linear infinite; animation-delay: var(--w); }
+    .drink, .note, .price, .hour, .foot { animation: rise .9s cubic-bezier(.2, .8, .2, 1) both; }
+    .note { animation-delay: .1s; } .price { animation-delay: .2s; } .hour { animation-delay: .3s; } .foot { animation-delay: .4s; }
+    @keyframes pour { to { height: 33%; } }
+    @keyframes fill { to { --fill: 100%; } }
+    @keyframes wave { to { transform: translateX(-40px); } }
+    @keyframes bob { to { transform: translateY(-16px) rotate(12deg); } }
+    @keyframes up { from { transform: translateY(0); opacity: 0; } 10% { opacity: 1; } to { transform: translateY(-560px); opacity: 0; } }
+    @keyframes rise { from { opacity: 0; transform: translateY(30px); } }
+  }
+  @media (prefers-reduced-motion: reduce) { .liquid { height: 33%; } h1 { --fill: 100%; } }
+</style>
+</head>
+<body>
+  <figure class="photo">
+    <img src="https://images.unsplash.com/photo-1631308491952-040f80133535?w=1100&amp;q=80" data-photo="matcha poured into an iced glass, dark background" alt="Matcha being poured over milk and ice">
+    <figcaption>Whisked · poured · over ice</figcaption>
+  </figure>
+
+  <section class="col">
+    <div class="brand"><b>Kettle &amp; Kin</b><span>New</span></div>
+    <h1>Now<br>pour<br>ing</h1>
+    <p class="drink">Iced matcha latte, <span>finally.</span></p>
+    <p class="note">Ceremonial matcha, whisked hard and poured slow over cold oat milk.</p>
+    <div class="price"><b>$6.50</b><small>16oz · oat or whole</small></div>
+    <div class="hour"><b>Green hour</b><p>Every day 3 to 5pm, the oat milk is on us.</p></div>
+    <div class="foot"><span>22 Alder St<br>From Monday</span><a class="go" href="#">Come try it</a></div>
+  </section>
+
+  <div class="liquid" id="liquid">
+    <svg class="surface" id="surface" viewBox="0 0 1160 36" preserveAspectRatio="none" aria-hidden="true"><path d="M0 18 Q 72 4 145 18 T 290 18 T 435 18 T 580 18 T 725 18 T 870 18 T 1015 18 T 1160 18 V36 H0z" fill="rgba(182,255,59,.22)" stroke="#B6FF3B" stroke-width="3"/></svg>
+    <span class="tag">Fill line · 16oz</span>
+    <i class="cube" style="left: 140px; top: 60px"></i><i class="cube" style="left: 300px; top: 140px; animation-delay: -1.5s"></i><i class="cube" style="left: 760px; top: 90px; animation-delay: -2.6s"></i>
+  </div>
+
+<script>
+  // Bubbles rise through the drink.
+  const liquid = document.getElementById("liquid");
+  for (let i = 0; i < 18; i++) {
+    const b = document.createElement("i");
+    b.className = "bub";
+    b.style.left = 20 + Math.random() * 1040 + "px";
+    b.style.setProperty("--d", 4 + Math.random() * 5 + "s");
+    b.style.setProperty("--w", -Math.random() * 8 + "s");
+    const s = 6 + Math.random() * 10;
+    b.style.width = b.style.height = s + "px";
+    liquid.appendChild(b);
+  }
+  // The drink tilts with the cursor, like holding the glass.
+  const surface = document.getElementById("surface");
+  addEventListener("mousemove", (e) => { surface.style.transform = `rotate(${((e.clientX / innerWidth) - .5) * -3}deg)`; });
+</script>
+</body>
+</html>

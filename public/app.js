@@ -1,6 +1,7 @@
 // Parallume front end: ask → three readings (live previews) → shape one → prompts.
 
 import { EditableDoc, EDITOR_SCRIPT, describeEl, kindOf, AI_CHIPS, withGuard } from "./editor.js?v=12";
+import { STARTERS } from "./starters.js?v=1";
 
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
@@ -28,6 +29,9 @@ const S = {
   renders: new Map(),// image prompt text -> open-model render state
   renderLog: [],     // every finished render's exact recipe
   busy: false,
+  view: "ask",       // ask | readings | focus | output, so a refresh lands back here
+  out: null,         // the written prompts, once there are some
+  inflight: null,    // the request being thought about right now
 };
 
 const ask = $("#ask"), work = $("#work"), stage = $("#stage"), input = $("#askInput");
@@ -337,6 +341,8 @@ async function* ndjson(res) {
 async function understand(extra = {}) {
   if (S.busy) return;
   S.busy = true;
+  S.view = "readings";
+  S.inflight = extra;
   ask.hidden = true;
   work.hidden = false;
   $("#saidText").textContent = S.text;
@@ -398,6 +404,7 @@ async function understand(extra = {}) {
     clearInterval(st);
     $(".said").classList.remove("thinking");
     S.busy = false;
+    S.inflight = null;
   }
 }
 
@@ -568,6 +575,7 @@ function wireCard(card, r) {
 
 function showReadings() {
   closePop();
+  S.view = "readings";
   renderHeard();
   renderShell(false);
   renderQuestion();
@@ -598,6 +606,7 @@ function choose(r) {
 
 function showFocus(changed = []) {
   closePop();
+  S.view = "focus";
   const r = S.chosen, b = S.brief, sp = r.spec;
   const kind = b.medium === "app" && b.canvas.w < 1000 ? "app" : b.canvas.h > b.canvas.w ? "portrait" : "";
   stage.innerHTML = `
@@ -1178,6 +1187,8 @@ function copy(text, what = "Copied") {
 }
 
 function showOutput(out) {
+  S.view = "output";
+  S.out = out;
   const r = S.chosen, kit = out.styleKit;
   S.frame = null;
   kit.fonts.forEach((f) => loadFont(f.name));
@@ -1254,7 +1265,47 @@ function start(text) {
   S.rounds = [];
   S.fresh = 0;
   S.html = {};
-  understand();
+  S.chosen = null;
+  S.out = null;
+  const kit = STARTERS[S.text];
+  if (kit && kit.readings.every((r) => starterPages[r.file])) openStarter(kit);
+  else understand();
+}
+
+// The example requests open with their first round already made.
+const starterPages = {};
+const starterHTML = (file) => (starterPages[file] ||= fetch(`/examples/${file}.html`).then((r) => (r.ok ? r.text() : Promise.reject(new Error(r.status)))));
+for (const kit of Object.values(STARTERS)) kit.readings.forEach((r) => starterHTML(r.file).catch(() => delete starterPages[r.file]));
+
+async function openStarter(kit) {
+  const brief = structuredClone(kit.brief);
+  brief.questionsLeft = 5;
+  brief.text = S.text;
+  brief.canvas = brief.medium === "website" ? { w: 1280, h: 800 } : { w: brief.format.width, h: brief.format.height };
+  S.brief = brief;
+  S.view = "readings";
+  ask.hidden = true;
+  work.hidden = false;
+  $("#saidText").textContent = S.text;
+  S.rounds.push({ n: 1, label: "First directions", answered: 0, canvas: brief.canvas, medium: brief.medium, readings: [] });
+  renderHeard();
+  renderShell(false);
+  scrollTo({ top: 0, behavior: "smooth" });
+  let pages;
+  try {
+    pages = await Promise.all(kit.readings.map((r) => starterHTML(r.file)));
+  } catch {
+    S.rounds = [];
+    S.brief = null;
+    return understand();
+  }
+  if (S.brief !== brief) return; // they moved on meanwhile
+  kit.readings.forEach(({ file, ...r }, i) => {
+    S.html[`1${r.id}`] = pages[i];
+    addReading(structuredClone(r));
+  });
+  renderQuestion();
+  renderNone();
 }
 
 $("#askForm").onsubmit = (e) => { e.preventDefault(); start(input.value); };
@@ -1274,5 +1325,83 @@ $("#editSaid").onclick = () => {
   input.focus();
 };
 
+// ---------- a refresh keeps your place ----------
+// The session lives in this tab until the logo is clicked, which starts over.
+
+const KEEP = "parallume:session";
+let leaving = false;
+
+function forget() {
+  try { sessionStorage.removeItem(KEEP); } catch {}
+}
+
+function keep() {
+  if (leaving) return;
+  try {
+    const view = work.hidden ? "ask" : S.view;
+    if (view === "ask" && !input.value.trim()) return forget();
+    sessionStorage.setItem(KEEP, JSON.stringify({
+      v: 1, view, typed: input.value, y: scrollY,
+      text: S.text, brief: S.brief, rounds: S.rounds, fresh: S.fresh, answers: S.answers, medium: S.medium,
+      html: S.html, chosen: S.chosen, original: S.original, tweaks: [...S.tweaks], edits: S.edits, saved: S.saved,
+      draft: S.ed && S.chosen ? S.ed.clean() : null, note: $("#note")?.value || "",
+      out: S.out, renderLog: S.renderLog, inflight: S.inflight,
+    }));
+  } catch {}
+}
+
+function restore() {
+  let k = null;
+  try { k = JSON.parse(sessionStorage.getItem(KEEP) || "null"); } catch {}
+  if (!k || k.v !== 1) return false;
+  if (k.view === "ask") {
+    input.value = k.typed || "";
+    autosize();
+    return true;
+  }
+  Object.assign(S, {
+    text: k.text || "", brief: k.brief, rounds: k.rounds || [], fresh: k.fresh || 0, answers: k.answers || [], medium: k.medium || null,
+    html: k.html || {}, chosen: k.chosen, original: k.original, tweaks: new Map(k.tweaks || []), edits: k.saved?.edits || [], saved: k.saved,
+    out: k.out, renderLog: k.renderLog || [],
+  });
+  if (!S.text) return false;
+  input.value = S.text;
+  autosize();
+  ask.hidden = true;
+  work.hidden = false;
+  $("#saidText").textContent = S.text;
+
+  // Directions were still being thought up: ask again from the same place.
+  const last = S.rounds.at(-1);
+  if (k.inflight || (last && !last.readings.length) || !S.brief) {
+    if (last && (k.inflight || !last.readings.length)) S.rounds.pop();
+    if (!S.rounds.length && STARTERS[S.text]) start(S.text);
+    else understand(k.inflight || {});
+    return true;
+  }
+
+  if ((k.view === "focus" || k.view === "output") && S.chosen) {
+    if (k.view === "output" && S.out) showOutput(S.out);
+    else {
+      showFocus();
+      S.edits = k.edits || [];
+      if (k.draft && S.ed && k.draft !== S.saved?.html) startEditor(k.draft, false);
+      renderEdits();
+      syncSave();
+      for (const [key, v] of S.tweaks) $$(`.seg[data-k="${key}"] button`, stage).forEach((b) => b.classList.toggle("on", b.dataset.v === v));
+      if (k.note) { $("#note").value = k.note; $("#note").dispatchEvent(new Event("input")); }
+    }
+  } else showReadings();
+  requestAnimationFrame(() => scrollTo(0, k.y || 0));
+  return true;
+}
+
+addEventListener("pagehide", keep);
+document.addEventListener("visibilitychange", () => document.visibilityState === "hidden" && keep());
+$(".mark").addEventListener("click", () => {
+  leaving = true;
+  forget();
+});
+
 fetch("/api/health").then((r) => r.json()).then((h) => { S.images = h.images || {}; if (!h.ready) $("#keyNote").hidden = false; }).catch(() => {});
-input.focus();
+if (!restore()) input.focus();

@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Deep Fridge · Melt Mode</title>
+<link href="https://fonts.googleapis.com/css2?family=Rubik+Wet+Paint&family=Chakra+Petch:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+  :root { --bg: #120404; --hot: #FF2D1A; --chrome: #E8E8E8; --blush: #FFB199; --ember: #5A0E08; }
+  * { box-sizing: border-box; margin: 0; }
+  html, body { width: 1080px; height: 1620px; overflow: hidden; }
+  body { background: var(--bg); color: var(--chrome); font: 400 22px/1.4 "Chakra Petch", sans-serif; position: relative; }
+  body::before { content: ""; position: absolute; inset: 0; background: radial-gradient(800px 1000px at 85% 30%, #5A0E08, transparent 70%), repeating-linear-gradient(0deg, rgba(232, 232, 232, .03) 0 2px, transparent 2px 5px); }
+
+  .heat { position: absolute; right: -120px; top: 160px; width: 760px; height: 760px; border-radius: 50%; background: radial-gradient(circle, #FF2D1A 0%, rgba(255, 45, 26, .4) 35%, transparent 68%); filter: blur(30px); }
+
+  .title { position: absolute; left: 40px; top: 1560px; transform-origin: 0 0; transform: rotate(-90deg); white-space: nowrap; font: 400 246px/.8 "Rubik Wet Paint", cursive; color: var(--chrome); filter: url(#melt); }
+  .title span { color: var(--hot); }
+
+  .alarm { position: absolute; top: 64px; right: 64px; display: flex; align-items: center; gap: 14px; padding: 12px 20px; border: 2px solid var(--hot); color: var(--hot); font: 700 18px "Chakra Petch"; letter-spacing: .16em; text-transform: uppercase; }
+  .alarm i { width: 14px; height: 14px; background: var(--hot); border-radius: 50%; }
+  .temp { position: absolute; top: 140px; right: 64px; text-align: right; font: 700 180px/1 "Chakra Petch"; color: var(--blush); font-variant-numeric: tabular-nums; letter-spacing: -.04em; }
+  .temp small { display: block; font: 600 18px "Chakra Petch"; letter-spacing: .2em; color: var(--chrome); opacity: .7; }
+
+  .when { position: absolute; top: 420px; left: 400px; right: 64px; font: 600 46px/1.1 "Chakra Petch"; text-transform: uppercase; }
+  .when b { color: var(--hot); }
+
+  .lineup { position: absolute; top: 640px; left: 400px; right: 64px; list-style: none; padding: 0; }
+  .lineup li { position: relative; padding: 20px 0; border-top: 2px solid var(--ember); font: 700 70px/1 "Chakra Petch"; text-transform: uppercase; letter-spacing: -.02em; transition: color .2s, transform .3s; }
+  .lineup li:nth-child(2) { padding-left: 50px; } .lineup li:nth-child(3) { padding-left: 100px; } .lineup li:nth-child(4) { padding-left: 150px; }
+  .lineup li:hover { color: var(--hot); transform: skewX(-8deg); }
+  .lineup li small { display: block; font: 600 16px "Chakra Petch"; letter-spacing: .2em; color: var(--blush); margin-bottom: 4px; }
+
+  .drip { position: absolute; left: 400px; right: 64px; top: 1270px; height: 120px; }
+  .foot { position: absolute; left: 400px; right: 64px; bottom: 64px; display: flex; justify-content: space-between; align-items: end; gap: 20px; font: 400 22px/1.35 "Chakra Petch"; }
+  .foot b { color: var(--hot); }
+  .btn { padding: 18px 28px; background: var(--hot); color: var(--bg); font: 700 20px "Chakra Petch"; letter-spacing: .12em; text-transform: uppercase; text-decoration: none; clip-path: polygon(0 0, 100% 0, 100% 70%, 92% 100%, 0 100%); transition: background .2s, transform .2s; }
+  .btn:hover { background: var(--chrome); transform: translateY(-4px); }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .alarm i { animation: blink 1s steps(1) infinite; }
+    .heat { animation: pulse 3.2s ease-in-out infinite; }
+    .when, .lineup li, .foot { animation: glitch .7s cubic-bezier(.2, .8, .2, 1) both; }
+    .lineup li:nth-child(1) { animation-delay: .1s; } .lineup li:nth-child(2) { animation-delay: .18s; } .lineup li:nth-child(3) { animation-delay: .26s; } .lineup li:nth-child(4) { animation-delay: .34s; } .foot { animation-delay: .45s; }
+    .drip path { animation: drip 3s ease-in infinite; transform-box: fill-box; transform-origin: top; }
+    .drip path:nth-child(2) { animation-delay: .8s; } .drip path:nth-child(3) { animation-delay: 1.6s; } .drip path:nth-child(4) { animation-delay: 2.2s; }
+    @keyframes blink { 50% { opacity: 0; } }
+    @keyframes pulse { 50% { transform: scale(1.1); opacity: .75; } }
+    @keyframes glitch { 0% { opacity: 0; transform: translateX(-30px); clip-path: inset(0 0 60% 0); } 60% { clip-path: inset(30% 0 0 0); } 100% { clip-path: inset(0 0 0 0); } }
+    @keyframes drip { 0% { transform: scaleY(.2); } 70% { transform: scaleY(1); opacity: 1; } 100% { transform: scaleY(1.1); opacity: 0; } }
+  }
+</style>
+</head>
+<body>
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <filter id="melt" x="-10%" y="-10%" width="120%" height="140%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.012 0.04" numOctaves="2" seed="4" result="n">
+        <animate attributeName="baseFrequency" dur="7s" values="0.012 0.04;0.016 0.07;0.012 0.04" repeatCount="indefinite"/>
+      </feTurbulence>
+      <feDisplacementMap in="SourceGraphic" in2="n" scale="26" xChannelSelector="R" yChannelSelector="G">
+        <animate attributeName="scale" dur="7s" values="18;40;18" repeatCount="indefinite"/>
+      </feDisplacementMap>
+    </filter>
+  </svg>
+  <div class="heat" id="heat"></div>
+
+  <h1 class="title">Deep <span>Fridge</span></h1>
+
+  <p class="alarm"><i></i>Door left open</p>
+  <p class="temp"><small>Inside temp</small><span id="temp">31.4°</span></p>
+
+  <p class="when">Sat 14 Dec · 23:00 – 06:00<br><b>The Ice House</b>, Unit 9</p>
+
+  <ol class="lineup">
+    <li><small>3 hour set</small>Vera Quell</li>
+    <li><small>Live</small>Mothball</li>
+    <li><small>Closing b2b</small>Krank × Sloe</li>
+    <li><small>Warm-up</small>Hush Bunny</li>
+  </ol>
+
+  <svg class="drip" viewBox="0 0 616 120" preserveAspectRatio="none" aria-hidden="true">
+    <path d="M40 0h14v70a7 7 0 0 1-14 0z" fill="#FF2D1A"/><path d="M180 0h10v100a5 5 0 0 1-10 0z" fill="#E8E8E8"/><path d="M330 0h16v54a8 8 0 0 1-16 0z" fill="#FF2D1A"/><path d="M500 0h10v86a5 5 0 0 1-10 0z" fill="#FFB199"/>
+  </svg>
+
+  <div class="foot"><p>£12 advance · more on the door<br>Everything melts. <b>Bring a towel.</b></p><a class="btn" href="#">Tickets</a></div>
+
+<script>
+  // The temperature keeps creeping up while the door is open.
+  let t = 31.4;
+  const el = document.getElementById("temp");
+  setInterval(() => { t = t > 39 ? 31.4 : t + .1; el.textContent = t.toFixed(1) + "°"; }, 260);
+  // Heat follows the cursor.
+  const heat = document.getElementById("heat");
+  addEventListener("mousemove", (e) => { heat.style.left = e.clientX - 380 + "px"; heat.style.top = e.clientY - 380 + "px"; heat.style.right = "auto"; });
+</script>
+</body>
+</html>

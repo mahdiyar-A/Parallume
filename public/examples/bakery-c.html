@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Pell &amp; Rye · Sugar Riot</title>
+<link href="https://fonts.googleapis.com/css2?family=Bagel+Fat+One&family=Outfit:wght@500;700;800&display=swap" rel="stylesheet">
+<style>
+  :root { --bg: #FF8FB1; --plum: #2A0F3A; --lemon: #FFE14D; --white: #FFFFFF; --tang: #FF5A36; }
+  * { box-sizing: border-box; margin: 0; }
+  html, body { width: 1280px; height: 800px; overflow: hidden; }
+  body { background: var(--bg); color: var(--plum); font: 500 16px/1.5 "Outfit", sans-serif; position: relative; }
+  body::before { content: ""; position: absolute; inset: 0; background-image: radial-gradient(var(--plum) 1.4px, transparent 1.6px); background-size: 26px 26px; opacity: .12; }
+
+  nav { position: absolute; top: 26px; left: 40px; right: 40px; height: 64px; display: flex; align-items: center; justify-content: space-between; padding: 0 10px 0 26px; background: var(--white); border: 3px solid var(--plum); border-radius: 999px; box-shadow: 5px 5px 0 var(--plum); z-index: 5; }
+  .logo { font: 400 26px "Bagel Fat One"; }
+  .logo span { color: var(--tang); }
+  nav ul { display: flex; gap: 6px; list-style: none; padding: 0; }
+  nav a { display: block; padding: 9px 18px; border-radius: 999px; color: var(--plum); text-decoration: none; font: 700 14px "Outfit"; transition: background .2s, transform .2s; }
+  nav a:hover { background: var(--lemon); transform: rotate(-3deg); }
+  nav a.order { background: var(--plum); color: var(--white); }
+
+  h1 { position: absolute; top: 132px; left: 40px; width: 760px; font: 400 128px/.88 "Bagel Fat One"; letter-spacing: -.01em; transform: rotate(-2deg); text-shadow: 6px 6px 0 var(--tang); z-index: 3; }
+  h1 span { display: block; margin-top: 14px; font-size: 76px; color: var(--white); -webkit-text-stroke: 3px var(--plum); text-shadow: 5px 5px 0 var(--plum); }
+  .lede { position: absolute; top: 470px; left: 48px; width: 430px; font-size: 19px; font-weight: 500; z-index: 3; }
+  .btn { position: absolute; top: 566px; left: 48px; padding: 18px 30px; border-radius: 999px; background: var(--lemon); border: 3px solid var(--plum); box-shadow: 5px 5px 0 var(--plum); color: var(--plum); text-decoration: none; font: 800 18px "Outfit"; transition: transform .15s, box-shadow .15s; z-index: 3; }
+  .btn:hover { transform: translate(3px, 3px); box-shadow: 2px 2px 0 var(--plum); }
+  .btn2 { position: absolute; top: 580px; left: 300px; font: 700 16px "Outfit"; color: var(--plum); z-index: 3; text-decoration: underline 3px var(--tang); text-underline-offset: 5px; }
+
+  .badge { position: absolute; top: 120px; right: 60px; width: 470px; height: 470px; z-index: 2; }
+  .badge svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .badge img { position: absolute; inset: 52px; width: 366px; height: 366px; border-radius: 50%; object-fit: cover; background: var(--lemon); }
+
+  .sticker { position: absolute; padding: 14px 18px; background: var(--white); border: 3px solid var(--plum); border-radius: 16px; box-shadow: 4px 4px 0 var(--plum); z-index: 4; transition: transform .35s cubic-bezier(.3, 1.8, .5, 1); cursor: grab; }
+  .sticker:hover { transform: rotate(0deg) scale(1.06) !important; }
+  .sticker b { display: block; font: 400 24px/1 "Bagel Fat One"; }
+  .sticker small { font: 800 11px "Outfit"; letter-spacing: .12em; text-transform: uppercase; }
+  .s1 { top: 560px; right: 420px; transform: rotate(-7deg); background: var(--lemon); }
+  .s2 { top: 620px; right: 190px; transform: rotate(5deg); }
+  .s3 { top: 540px; right: 40px; transform: rotate(-4deg); background: var(--tang); color: var(--white); }
+
+  .seal { position: absolute; top: 96px; right: 470px; width: 130px; height: 130px; z-index: 4; }
+  .seal svg { width: 100%; height: 100%; }
+  .seal text { font: 800 11px "Outfit"; letter-spacing: 2px; fill: var(--plum); text-transform: uppercase; }
+
+  .ticker { position: absolute; left: 0; right: 0; bottom: 0; height: 58px; background: var(--plum); color: var(--lemon); overflow: hidden; display: flex; align-items: center; z-index: 5; border-top: 3px solid var(--plum); }
+  .ticker div { display: flex; gap: 40px; white-space: nowrap; font: 400 26px "Bagel Fat One"; padding-left: 40px; }
+  .ticker i { color: var(--bg); font-style: normal; }
+  .sprinkle { position: absolute; width: 5px; height: 14px; border-radius: 4px; pointer-events: none; z-index: 9; }
+
+  @media (prefers-reduced-motion: no-preference) {
+    h1 { animation: pop .7s cubic-bezier(.3, 1.6, .5, 1) both; }
+    .lede, .btn, .btn2 { animation: pop .6s .2s cubic-bezier(.3, 1.6, .5, 1) both; }
+    .badge { animation: pop .8s .1s cubic-bezier(.3, 1.6, .5, 1) both; }
+    .s1 { animation: pop .6s .35s both; } .s2 { animation: pop .6s .45s both; } .s3 { animation: pop .6s .55s both; }
+    .seal svg { animation: spin 14s linear infinite; }
+    .badge svg { animation: spin 40s linear infinite reverse; }
+    .ticker div { animation: slide 18s linear infinite; }
+    @keyframes pop { from { opacity: 0; scale: .6; } }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    @keyframes slide { to { transform: translateX(-50%); } }
+  }
+</style>
+</head>
+<body>
+  <nav>
+    <div class="logo">Pell <span>&amp;</span> Rye</div>
+    <ul><li><a href="#">Cakes</a></li><li><a href="#">Pastry</a></li><li><a href="#">Parties</a></li><li><a class="order" href="#">Order a cake</a></li></ul>
+  </nav>
+
+  <h1>Cake for no reason.<span>Fancy, not fussy.</span></h1>
+  <p class="lede">Birthday-level cakes for a Tuesday, croissants as big as your face, and zero judgement about ordering two.</p>
+  <a class="btn" href="#">Order a cake →</a>
+  <a class="btn2" href="#">See today's case</a>
+
+  <div class="badge">
+    <svg viewBox="0 0 200 200" aria-hidden="true"><path fill="#FFE14D" stroke="#2A0F3A" stroke-width="2" d="M100 2l9 8 12-4 6 11 13 1 1 12 12 6-4 12 8 10-8 10 4 12-12 6-1 12-13 1-6 11-12-4-9 8-9-8-12 4-6-11-13-1-1-12-12-6 4-12-8-10 8-10-4-12 12-6 1-12 13-1 6-11 12 4z" transform="translate(0 0) scale(1)"/></svg>
+    <img data-photo="pink and white celebration layer cake surrounded by tinsel, citrus and party hats, bright playful flash photography" src="https://images.unsplash.com/photo-1638417568260-32cd7abd212c?w=900&q=80" alt="A pink celebration cake surrounded by tinsel and fruit">
+  </div>
+
+  <div class="seal"><svg viewBox="0 0 130 130" aria-hidden="true"><circle cx="65" cy="65" r="62" fill="#FFFFFF" stroke="#2A0F3A" stroke-width="3"/><circle cx="65" cy="65" r="20" fill="#FF5A36"/><path id="c" d="M65 65 m-44 0 a44 44 0 1 1 88 0 a44 44 0 1 1 -88 0" fill="none"/><text><textPath href="#c">fresh since 7am · fresh since 7am ·</textPath></text></svg></div>
+
+  <div class="sticker s1"><small>Today's star</small><b>Strawberry pistachio</b></div>
+  <div class="sticker s2"><small>Open</small><b>7am – 6pm</b></div>
+  <div class="sticker s3"><small>New</small><b>Party boxes</b></div>
+
+  <div class="ticker"><div>Cakes for Tuesdays <i>✶</i> Croissants the size of your face <i>✶</i> 14 Mercer Lane <i>✶</i> Pre-order by Thursday <i>✶</i> Cakes for Tuesdays <i>✶</i> Croissants the size of your face <i>✶</i> 14 Mercer Lane <i>✶</i> Pre-order by Thursday <i>✶</i></div></div>
+
+<script>
+  // Sprinkles fall wherever the cursor goes.
+  const colors = ["#FFE14D", "#FF5A36", "#FFFFFF", "#2A0F3A"];
+  let last = 0;
+  addEventListener("mousemove", (e) => {
+    const now = performance.now();
+    if (now - last < 28 || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    last = now;
+    const s = document.createElement("i");
+    s.className = "sprinkle";
+    s.style.left = e.clientX + "px";
+    s.style.top = e.clientY + "px";
+    s.style.background = colors[Math.floor(Math.random() * colors.length)];
+    document.body.appendChild(s);
+    const dx = (Math.random() - .5) * 80, rot = Math.random() * 720 - 360;
+    s.animate([{ transform: "translate(0,0) rotate(0deg)", opacity: 1 }, { transform: `translate(${dx}px, 220px) rotate(${rot}deg)`, opacity: 0 }], { duration: 1200, easing: "cubic-bezier(.3,.1,.7,1)" }).onfinish = () => s.remove();
+  });
+  // A little shower on load so the idea is visible before anyone moves.
+  setTimeout(() => {
+    for (let i = 0; i < 18; i++) setTimeout(() => dispatchEvent(new MouseEvent("mousemove", { clientX: 860 + Math.sin(i) * 160, clientY: 160 + i * 14 })), i * 40);
+  }, 900);
+</script>
+</body>
+</html>

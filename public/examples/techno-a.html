@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Deep Fridge · Cold Storage</title>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,500;62..125,900&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+<style>
+  :root { --bg: #0B0D0C; --acid: #C8FF2E; --rime: #E9F1EE; --steel: #3B4A45; --ice: #7BE0FF; }
+  * { box-sizing: border-box; margin: 0; }
+  html, body { width: 1080px; height: 1620px; overflow: hidden; }
+  body { background: var(--bg); color: var(--rime); font: 400 22px/1.4 "Space Mono", monospace; position: relative; }
+  .sheet { position: absolute; inset: 48px; border: 2px solid var(--steel); display: grid; grid-template-columns: repeat(6, 1fr); grid-template-rows: 96px 640px 120px 1fr 150px; }
+  .cell { border-right: 2px solid var(--steel); border-bottom: 2px solid var(--steel); padding: 18px 22px; position: relative; }
+  .cell:hover { background: rgba(200, 255, 46, .05); }
+  .k { display: block; font: 700 14px "Space Mono"; letter-spacing: .18em; text-transform: uppercase; color: var(--steel); }
+  .v { font: 700 26px "Space Mono"; color: var(--rime); }
+
+  .top1 { grid-column: span 3; display: flex; align-items: center; gap: 18px; }
+  .top1 .v { color: var(--acid); }
+  .top2 { grid-column: span 2; }
+  .top3 { grid-column: span 1; border-right: 0; display: grid; place-items: center; background: var(--acid); color: var(--bg); font: 900 28px "Archivo"; font-stretch: 125%; }
+
+  .title { grid-column: span 6; border-right: 0; overflow: hidden; padding: 30px 26px 0; }
+  .title h1 { font: 900 190px/.84 "Archivo"; font-stretch: 125%; letter-spacing: -.04em; text-transform: uppercase; position: relative; }
+  .title h1 span { display: block; }
+  .title h1 span + span { color: var(--acid); }
+  .title h1 .cold { color: transparent; -webkit-text-stroke: 2px var(--rime); font-size: 150px; margin-top: 18px; letter-spacing: -.02em; }
+  .frost { position: absolute; inset: 0; pointer-events: none; background:
+      radial-gradient(60px 40px at 12% 20%, rgba(233, 241, 238, .55), transparent 70%),
+      radial-gradient(90px 50px at 40% 62%, rgba(233, 241, 238, .45), transparent 70%),
+      radial-gradient(120px 60px at 78% 30%, rgba(123, 224, 255, .5), transparent 70%),
+      radial-gradient(80px 40px at 88% 80%, rgba(233, 241, 238, .5), transparent 70%);
+    mix-blend-mode: screen; opacity: 0; filter: blur(2px); }
+  .warn { position: absolute; left: 26px; bottom: 26px; display: flex; gap: 14px; align-items: center; font: 700 18px "Space Mono"; letter-spacing: .2em; color: var(--ice); }
+  .warn svg { width: 40px; height: 40px; }
+
+  .meta { grid-column: span 2; }
+  .meta:nth-child(6) { border-right: 0; }
+
+  .line { grid-column: span 4; padding: 30px 26px; }
+  .line ol { list-style: none; padding: 0; counter-reset: n; }
+  .line li { counter-increment: n; display: flex; justify-content: space-between; align-items: baseline; padding: 14px 0; border-bottom: 1px dashed var(--steel); font: 900 46px/1 "Archivo"; font-stretch: 110%; text-transform: uppercase; letter-spacing: -.01em; transition: color .2s, padding .2s; }
+  .line li:hover { color: var(--acid); padding-left: 12px; }
+  .line li::before { content: "0" counter(n); font: 700 16px "Space Mono"; color: var(--steel); margin-right: 18px; }
+  .line li small { margin-left: auto; font: 700 15px "Space Mono"; color: var(--ice); letter-spacing: .1em; }
+
+  .thermo { grid-column: span 2; border-right: 0; display: flex; flex-direction: column; align-items: center; justify-content: space-between; padding: 30px 20px; }
+  .tube { position: relative; width: 56px; flex: 1; margin: 18px 0; border: 2px solid var(--rime); border-radius: 28px; overflow: hidden; }
+  .tube i { position: absolute; left: 0; right: 0; bottom: 0; height: 70%; background: linear-gradient(var(--ice), var(--acid)); transition: height 1s linear; }
+  .tube::after { content: ""; position: absolute; inset: 0; background: repeating-linear-gradient(transparent 0 38px, rgba(233, 241, 238, .5) 38px 40px); }
+  .temp { font: 900 92px/1 "Archivo"; font-stretch: 110%; color: var(--acid); font-variant-numeric: tabular-nums; }
+
+  .foot { grid-column: span 6; border-right: 0; border-bottom: 0; display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 30px; }
+  .foot p { font: 700 22px/1.35 "Space Mono"; }
+  .foot p b { color: var(--acid); }
+  .bars { display: flex; gap: 3px; height: 84px; align-items: stretch; }
+  .bars i { width: var(--w); background: var(--rime); }
+  .scan { position: absolute; left: 0; right: 0; height: 2px; background: var(--acid); box-shadow: 0 0 18px var(--acid); top: 0; opacity: .8; }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .title h1 span { animation: in .9s cubic-bezier(.2, .8, .2, 1) both; }
+    .title h1 span + span { animation-delay: .15s; }
+    .line li { animation: in .6s cubic-bezier(.2, .8, .2, 1) both; }
+    .line li:nth-child(2) { animation-delay: .1s; } .line li:nth-child(3) { animation-delay: .2s; } .line li:nth-child(4) { animation-delay: .3s; }
+    .frost { animation: freeze 8s ease-in infinite; }
+    .scan { animation: scan 3s ease-in-out infinite; }
+    @keyframes in { from { opacity: 0; transform: translateX(-40px); } }
+    @keyframes freeze { 0% { opacity: 0; } 70%, 92% { opacity: 1; } 100% { opacity: 0; } }
+    @keyframes scan { 0%, 100% { top: 0; } 50% { top: calc(100% - 2px); } }
+  }
+</style>
+</head>
+<body>
+  <main class="sheet">
+    <div class="cell top1"><span class="k">Unit</span><span class="v">09 / Harbour Rd</span></div>
+    <div class="cell top2"><span class="k">Batch</span><span class="v">DF-1412</span></div>
+    <div class="cell top3">KEEP<br>FROZEN</div>
+
+    <div class="cell title">
+      <h1><span>Deep</span><span>Fridge</span><span class="cold">−18°C</span></h1>
+      <div class="frost" id="frost"></div>
+      <div class="scan"></div>
+      <p class="warn"><svg viewBox="0 0 40 40" aria-hidden="true"><path d="M20 2v36M4 11l32 18M4 29l32-18M14 4l6 5 6-5M14 36l6-5 6 5" stroke="#7BE0FF" stroke-width="2.4" fill="none"/></svg>Techno in the old ice factory</p>
+    </div>
+
+    <div class="cell meta"><span class="k">Date</span><span class="v">Sat 14 Dec</span></div>
+    <div class="cell meta"><span class="k">Doors</span><span class="v">23:00 – 06:00</span></div>
+    <div class="cell meta" style="border-right:0"><span class="k">Entry</span><span class="v">£12 adv</span></div>
+
+    <div class="cell line">
+      <span class="k">Contents</span>
+      <ol>
+        <li>Vera Quell <small>3H SET</small></li>
+        <li>Mothball <small>LIVE</small></li>
+        <li>Krank b2b Sloe <small>CLOSING</small></li>
+        <li>Hush Bunny <small>WARM-UP</small></li>
+      </ol>
+    </div>
+    <div class="cell thermo">
+      <span class="k">Core temp</span>
+      <div class="tube"><i id="lvl"></i></div>
+      <span class="temp" id="temp">+4°</span>
+    </div>
+
+    <div class="cell foot">
+      <p>The Ice House, Unit 9 Harbour Road.<br>Bring a jacket. <b>Leave warm.</b></p>
+      <div class="bars" id="bars"></div>
+    </div>
+  </main>
+
+<script>
+  // The room "freezes": core temperature drops from +4 to -18 and loops.
+  let t = 4;
+  const temp = document.getElementById("temp"), lvl = document.getElementById("lvl");
+  setInterval(() => {
+    t = t <= -18 ? 4 : t - 1;
+    temp.textContent = (t > 0 ? "+" : t < 0 ? "−" : "") + Math.abs(t) + "°";
+    lvl.style.height = 20 + ((t + 18) / 22) * 70 + "%";
+  }, 360);
+  // Barcode from the batch number.
+  const bars = document.getElementById("bars");
+  "DF1412DEEPFRIDGE".split("").forEach((c, i) => {
+    for (let k = 0; k < 2; k++) {
+      const b = document.createElement("i");
+      b.style.setProperty("--w", ((c.charCodeAt(0) * (i + 3 + k)) % 5) + 2 + "px");
+      if ((i + k) % 3 === 0) b.style.background = "transparent";
+      bars.appendChild(b);
+    }
+  });
+  // Frost gathers where the cursor rests on the title.
+  const frost = document.getElementById("frost");
+  document.querySelector(".title").addEventListener("mousemove", (e) => {
+    const r = e.currentTarget.getBoundingClientRect();
+    frost.style.background += `, radial-gradient(70px 40px at ${e.clientX - r.left}px ${e.clientY - r.top}px, rgba(233,241,238,.5), transparent 70%)`;
+  });
+</script>
+</body>
+</html>

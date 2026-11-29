@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Little Jungle · Morning Greenhouse</title>
+<link href="https://fonts.googleapis.com/css2?family=Young+Serif&family=Nunito:wght@500;600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root { --bg: #F4F1E8; --ink: #2F4A3A; --sage: #9DBF9E; --blush: #E7B9A1; --card: #FFFFFF; }
+  * { box-sizing: border-box; margin: 0; }
+  html, body { width: 390px; height: 844px; overflow: hidden; }
+  body { background: var(--bg); color: var(--ink); font: 600 14px/1.4 "Nunito", sans-serif; position: relative; }
+  .status { height: 50px; padding: 16px 28px 0; display: flex; justify-content: space-between; font: 700 15px "Nunito"; }
+  .status svg { height: 12px; }
+
+  header { padding: 14px 24px 0; }
+  header small { font: 800 11px "Nunito"; letter-spacing: .14em; text-transform: uppercase; color: #7f957f; }
+  h1 { margin-top: 4px; font: 400 34px/1.08 "Young Serif", serif; letter-spacing: -.01em; }
+  h1 em { font-style: normal; color: #c0785a; }
+  .sun { position: absolute; right: 22px; top: 62px; width: 58px; height: 58px; border-radius: 50%; background: radial-gradient(circle, #FFFFFF 0 30%, #E7B9A1 31% 100%); box-shadow: 0 0 0 10px rgba(231, 185, 161, .25); }
+
+  h2 { margin: 22px 24px 10px; display: flex; justify-content: space-between; font: 800 12px "Nunito"; letter-spacing: .12em; text-transform: uppercase; color: #7f957f; }
+  .cards { padding: 0 16px; display: grid; gap: 10px; }
+  .card { display: grid; grid-template-columns: 74px 1fr auto; align-items: center; gap: 12px; padding: 12px 14px 12px 10px; background: var(--card); border-radius: 22px; box-shadow: 0 1px 0 rgba(47, 74, 58, .05), 0 12px 24px -18px rgba(47, 74, 58, .4); transition: transform .3s; }
+  .card:hover { transform: translateY(-2px); }
+  .art { width: 74px; height: 74px; border-radius: 18px; background: #EEF3EA; display: grid; place-items: end center; overflow: hidden; }
+  .art svg { width: 64px; height: 70px; }
+  .leaves { transform-origin: 32px 46px; transition: transform .8s cubic-bezier(.3, 1.6, .5, 1); }
+  .card.thirsty .leaves { transform: rotate(0) scaleY(.82) skewX(-8deg); }
+  .face { transition: transform .4s; }
+  .name { font: 400 19px "Young Serif"; }
+  .kind { font: 600 12px "Nunito"; color: #7f957f; }
+  .meter { margin-top: 7px; height: 6px; border-radius: 6px; background: #EEF3EA; overflow: hidden; width: 120px; }
+  .meter i { display: block; height: 100%; width: var(--m); border-radius: 6px; background: var(--sage); transition: width 1s ease; }
+  .card.thirsty .meter i { background: var(--blush); }
+  .water { width: 54px; height: 54px; border-radius: 50%; border: 0; background: var(--ink); color: var(--bg); display: grid; place-items: center; cursor: pointer; transition: transform .2s, background .3s; }
+  .water:hover { transform: scale(1.08); }
+  .water svg { width: 20px; height: 20px; }
+  .card.done .water { background: var(--sage); }
+
+  .shelf { margin: 0 16px; padding: 14px; background: #EAE5D6; border-radius: 22px; display: flex; justify-content: space-between; }
+  .shelf div { text-align: center; font: 700 11px "Nunito"; color: #6d806f; }
+  .shelf span { display: grid; place-items: center; width: 52px; height: 52px; margin-bottom: 6px; border-radius: 50%; background: var(--card); font: 400 20px "Young Serif"; color: var(--ink); }
+
+  nav { position: absolute; left: 16px; right: 16px; bottom: 22px; height: 66px; border-radius: 26px; background: var(--ink); display: flex; justify-content: space-around; align-items: center; }
+  nav a { display: grid; place-items: center; gap: 2px; color: rgba(244, 241, 232, .6); text-decoration: none; font: 700 10px "Nunito"; }
+  nav a.on { color: var(--bg); }
+  nav svg { width: 22px; height: 22px; }
+
+  @media (prefers-reduced-motion: no-preference) {
+    header, h2, .card, .shelf, nav { animation: up .7s cubic-bezier(.2, .8, .2, 1) both; }
+    .card:nth-of-type(1) { animation-delay: .1s; } .card:nth-of-type(2) { animation-delay: .18s; } .card:nth-of-type(3) { animation-delay: .26s; } .shelf { animation-delay: .34s; }
+    .sun { animation: sway 6s ease-in-out infinite; }
+    .card:not(.thirsty) .leaves { animation: breathe 4s ease-in-out infinite; }
+    @keyframes up { from { opacity: 0; transform: translateY(16px); } }
+    @keyframes sway { 50% { transform: translateY(4px) scale(1.04); } }
+    @keyframes breathe { 50% { transform: rotate(2deg); } }
+  }
+</style>
+</head>
+<body>
+  <div class="status"><span>9:41</span><svg viewBox="0 0 64 12" aria-hidden="true"><rect x="0" y="7" width="3" height="5" rx="1" fill="#2F4A3A"/><rect x="5" y="5" width="3" height="7" rx="1" fill="#2F4A3A"/><rect x="10" y="2" width="3" height="10" rx="1" fill="#2F4A3A"/><rect x="15" y="0" width="3" height="12" rx="1" fill="#2F4A3A"/><rect x="38" y="1" width="22" height="10" rx="3" fill="none" stroke="#2F4A3A"/><rect x="40" y="3" width="15" height="6" rx="1.5" fill="#2F4A3A"/></svg></div>
+
+  <header>
+    <small>Thursday · Little Jungle</small>
+    <h1>Good morning.<br><em>Three friends</em> are thirsty.</h1>
+  </header>
+  <div class="sun"></div>
+
+  <h2>Needs you today <span>3 of 8</span></h2>
+  <section class="cards">
+    <article class="card thirsty" style="--m: 18%">
+      <div class="art"><svg viewBox="0 0 64 70" aria-hidden="true"><g class="leaves"><path d="M32 46C30 30 18 22 8 24c2 12 12 20 24 22z" fill="#9DBF9E"/><path d="M32 46C34 28 46 18 58 20c-2 14-14 24-26 26z" fill="#2F4A3A"/><path d="M32 46c0-16 2-28 6-38-10 4-12 22-6 38z" fill="#9DBF9E"/></g><path d="M16 46h32l-4 22H20z" fill="#E7B9A1"/><g class="face"><circle cx="27" cy="55" r="1.6" fill="#2F4A3A"/><circle cx="37" cy="55" r="1.6" fill="#2F4A3A"/><path d="M29 61q3-2 6 0" stroke="#2F4A3A" stroke-width="1.4" fill="none"/></g></svg></div>
+      <div><p class="name">Monty</p><p class="kind">Monstera · last drink 9 days ago</p><div class="meter"><i></i></div></div>
+      <button class="water" type="button" aria-label="Water Monty"><svg viewBox="0 0 20 20"><path d="M10 2C7 7 5 10 5 13a5 5 0 0 0 10 0c0-3-2-6-5-11z" fill="currentColor"/></svg></button>
+    </article>
+    <article class="card thirsty" style="--m: 26%">
+      <div class="art"><svg viewBox="0 0 64 70" aria-hidden="true"><g class="leaves"><path d="M32 46C22 40 14 28 12 14c8 6 16 18 20 32z" fill="#2F4A3A"/><path d="M32 46c10-6 18-18 20-32-8 6-16 18-20 32z" fill="#9DBF9E"/><path d="M32 46C28 34 26 20 30 6c6 12 6 26 2 40z" fill="#2F4A3A"/></g><path d="M18 46h28l-3 22H21z" fill="#E7B9A1"/><g class="face"><circle cx="28" cy="55" r="1.6" fill="#2F4A3A"/><circle cx="36" cy="55" r="1.6" fill="#2F4A3A"/><path d="M29 61q3-2 6 0" stroke="#2F4A3A" stroke-width="1.4" fill="none"/></g></svg></div>
+      <div><p class="name">Fernando</p><p class="kind">Boston fern · loves a mist</p><div class="meter"><i></i></div></div>
+      <button class="water" type="button" aria-label="Water Fernando"><svg viewBox="0 0 20 20"><path d="M10 2C7 7 5 10 5 13a5 5 0 0 0 10 0c0-3-2-6-5-11z" fill="currentColor"/></svg></button>
+    </article>
+    <article class="card thirsty" style="--m: 34%">
+      <div class="art"><svg viewBox="0 0 64 70" aria-hidden="true"><g class="leaves"><circle cx="18" cy="28" r="9" fill="#9DBF9E"/><circle cx="46" cy="26" r="10" fill="#2F4A3A"/><circle cx="32" cy="16" r="9" fill="#9DBF9E"/><path d="M32 46V18M32 40L18 28M32 36l14-10" stroke="#2F4A3A" stroke-width="2"/></g><path d="M18 46h28l-3 22H21z" fill="#E7B9A1"/><g class="face"><circle cx="28" cy="55" r="1.6" fill="#2F4A3A"/><circle cx="36" cy="55" r="1.6" fill="#2F4A3A"/><path d="M29 61q3-2 6 0" stroke="#2F4A3A" stroke-width="1.4" fill="none"/></g></svg></div>
+      <div><p class="name">Pip</p><p class="kind">Pilea · turn towards light</p><div class="meter"><i></i></div></div>
+      <button class="water" type="button" aria-label="Water Pip"><svg viewBox="0 0 20 20"><path d="M10 2C7 7 5 10 5 13a5 5 0 0 0 10 0c0-3-2-6-5-11z" fill="currentColor"/></svg></button>
+    </article>
+  </section>
+
+  <h2>Happy and hydrated <span>5</span></h2>
+  <div class="shelf"><div><span>G</span>Goldie</div><div><span>S</span>Sir Hiss</div><div><span>O</span>Olive</div><div><span>P</span>Prickles</div><div><span>B</span>Basil</div></div>
+
+  <nav>
+    <a class="on" href="#"><svg viewBox="0 0 24 24"><path d="M12 3c-4 5-7 8-7 12a7 7 0 0 0 14 0c0-4-3-7-7-12z" fill="currentColor"/></svg>Today</a>
+    <a href="#"><svg viewBox="0 0 24 24"><path d="M4 20h16M7 20V9h10v11M9 9V5h6v4" stroke="currentColor" stroke-width="2" fill="none"/></svg>Shelf</a>
+    <a href="#"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8" stroke="currentColor" stroke-width="2" fill="none"/><path d="M12 7v5l3 2" stroke="currentColor" stroke-width="2" fill="none"/></svg>Schedule</a>
+    <a href="#"><svg viewBox="0 0 24 24"><circle cx="12" cy="9" r="4" stroke="currentColor" stroke-width="2" fill="none"/><path d="M4 21c1-5 15-5 16 0" stroke="currentColor" stroke-width="2" fill="none"/></svg>Me</a>
+  </nav>
+
+<script>
+  // Watering perks a plant up: leaves lift, the meter fills, the face smiles.
+  document.querySelectorAll(".card").forEach((card) => {
+    card.querySelector(".water").addEventListener("click", () => {
+      card.classList.remove("thirsty");
+      card.classList.add("done");
+      card.style.setProperty("--m", "92%");
+      card.querySelector(".face path").setAttribute("d", "M29 60q3 3 6 0");
+    });
+  });
+  // Monty gets watered on his own after a moment, so the idea shows without a tap.
+  setTimeout(() => document.querySelector(".card .water").click(), 1800);
+  // Leaves lean gently toward the cursor, like toward light.
+  addEventListener("mousemove", (e) => {
+    const lean = ((e.clientX / innerWidth) - .5) * 10;
+    document.querySelectorAll(".card.done .leaves").forEach((g) => (g.style.transform = `rotate(${lean}deg)`));
+  });
+</script>
+</body>
+</html>
