@@ -384,7 +384,7 @@ function imagery(body) {
 // into "heavy". These rules keep their output close to the built design.
 const IMAGE_FIDELITY = `Image prompts describe this same composition:
 - Give every piece of visible text word for word in quotes, including small lines like captions and sub-labels (Midjourney's own text limit still applies).
-- Give sizes as a share of the canvas as well as px, e.g. "the headline fills the top-left half, each line about a quarter of the canvas height". Keep the real proportions: a giant headline stays giant.
+- Give sizes and positions in plain words as a share of the canvas, e.g. "the headline fills the top-left half, each line about a quarter of the canvas height". No px values, percentages or coordinates: image tools print stray numbers onto the picture. The only numbers are the canvas size, hex colors and the design's own copy. Keep the real proportions: a giant headline stays giant.
 - Describe each font's look next to its name, e.g. "Archivo Expanded, an extra-wide geometric sans".
 - Keep every effect at its real strength. A faint texture, frost or glow is called faint and stays faint. Never make it louder than the design.
 - Do not add backings, frames, borders, rules or badges the design does not have.`;
@@ -462,8 +462,8 @@ ${JSON.stringify(reading.spec)}
 ${built(body, targets.some((t) => TARGETS[t].kind === "image"))}${edits(body)}${adjust(body)}${imagery(body)}Targets, in this order: ${targets.map((t) => `${t} (${TARGETS[t].label})`).join(", ")}.
 
 For each target write one prompt in that tool's preferred style (see "How each target AI wants to be prompted"). Each prompt stands on its own and covers: what it is and who it is for; the medium and exact size (${c.w}x${c.h}px${brief.format?.name ? `, ${brief.format.name}` : ""}); the layout or composition from top to bottom; exact palette hex values with roles; exact font families with sizes and weights; the signature idea; real copy to use; and a final line naming what to avoid.
-- Code targets also get: sections and components, motion with parameters, responsive behavior, accessibility (contrast, focus states, reduced motion) and single-file output.
-- Image targets also get: lighting, rendering and mood, text in quotes kept short, and the aspect ratio in the tool's own syntax.
+- Code targets also get: sections and components, motion with parameters, responsive behavior, accessibility (contrast, focus states, reduced motion) and single-file output.${brief.medium === "app" ? " App screens are drawn flat: no phone frame, bezel or drop shadow around the screen." : ""}
+- Image targets also get: lighting, rendering and mood, and the aspect ratio in the tool's own syntax. They give sizes in words, never px.
 
 styleKit: the palette with a short human name per color; fonts (name, role, a one-line note on why they pair); 6-10 keywords a designer would search with; motion in one line.
 avoid: 5-8 things this design must not turn into (the generic patterns most tempting for this request plus pitfalls specific to this direction), each under 10 words.`;
