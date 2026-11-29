@@ -125,6 +125,34 @@ test("prompt keeps only this medium's tools, in order, with labels", async () =>
   assert.equal(out.styleKit.palette.length, 1);
 });
 
+test("an overloaded main model falls back to the backup Opus model", async () => {
+  mock.behavior.refine = { status: 529, type: "overloaded_error", model: "claude-opus-5-5" };
+  try {
+    const { status, text } = await post("refine", { brief, reading: { id: "b", title: "Q", spec: {} }, changes: { tweaks: ["Darker"] } });
+    assert.equal(status, 200, text);
+    assert.equal(mock.requests.at(-1).body.model, "claude-opus-5");
+    assert.equal(mock.requests.at(-2).body.model, "claude-opus-5-5");
+  } finally {
+    delete mock.behavior.refine;
+  }
+});
+
+test("'Show me others' steers clear of every direction seen, three times at most", async () => {
+  const seen = [{ title: "Quiet Crumb", summary: "Editorial; palette #F5EFE3 #111111; type Fraunces / Work Sans" }, { title: "Night Oven", summary: "Dark luxe" }];
+  let r = await post("understand", { text: "bakery", rejected: { seen, feedback: "too beige", count: 1 } });
+  assert.equal(r.status, 200, r.text);
+  const msg = mock.requests.at(-1).body.messages[0].content;
+  assert.match(msg, /- Quiet Crumb: Editorial; palette #F5EFE3/);
+  assert.match(msg, /- Night Oven: Dark luxe/);
+  assert.match(msg, /nothing like any direction above/);
+  assert.match(msg, /too beige/);
+
+  const n = mock.requests.length;
+  r = await post("understand", { text: "bakery", rejected: { seen, count: 4 } });
+  assert.equal(r.status, 429);
+  assert.equal(mock.requests.length, n, "no model call past the cap");
+});
+
 test("refusals, auth errors and truncation become clear messages", async () => {
   mock.behavior.understand = { stop: "refusal" };
   let r = await post("understand", { text: "x" });

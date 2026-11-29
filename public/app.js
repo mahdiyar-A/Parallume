@@ -9,7 +9,9 @@ const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "
 const S = {
   text: "",
   brief: null,       // understanding minus readings
-  readings: [],
+  rounds: [],        // every set of three directions made for this request, oldest first
+  fresh: 0,          // "Show me others" rounds used for this request
+  pending: new Map(),// reading id -> preview still streaming { frames, ctl, last, promise }
   answers: [],
   medium: null,      // forced medium, if the person picked one
   html: {},          // reading id -> finished preview HTML
@@ -86,9 +88,9 @@ setInterval(rotate, 3400);
 
 // ---------- preview frames ----------
 
-function frameHTML(extra = "") {
-  const c = S.brief?.canvas || { w: 1280, h: 800 };
-  const phone = S.brief?.medium === "app" && c.w < 1000 ? " phone" : "";
+function frameHTML(extra = "", canvas = S.brief?.canvas, medium = S.brief?.medium) {
+  const c = canvas || { w: 1280, h: 800 };
+  const phone = medium === "app" && c.w < 1000 ? " phone" : "";
   return `<div class="frame${phone} ${extra}" style="--w:${c.w};--h:${c.h}">
     <div class="shimmer"></div>
     <iframe sandbox="allow-scripts" title="Design preview" tabindex="-1"></iframe>
@@ -194,20 +196,54 @@ function showError(frame, msg, retry) {
   };
 }
 
-async function streamPreview(reading, frame) {
-  frame._ctl?.abort();
-  const ctl = (frame._ctl = new AbortController());
-  frame.classList.remove("done");
+// Show a direction's preview in a frame. A finished preview is reused, one
+// still streaming is joined, and only a direction with neither starts a new
+// stream, so nothing already made is ever generated twice.
+function previewInto(reading, frame) {
   sizer.observe(frame);
+  if (S.html[reading.id]) {
+    paint(frame, S.html[reading.id]);
+    frame.classList.add("done");
+    return Promise.resolve(S.html[reading.id]);
+  }
+  const job = S.pending.get(reading.id);
+  if (job) {
+    job.frames.add(frame);
+    if (job.last) paint(frame, job.last);
+    return job.promise;
+  }
+  return streamPreview(reading, frame);
+}
+
+function stopPreviews() {
+  for (const job of S.pending.values()) job.ctl.abort();
+  S.pending.clear();
+}
+
+function streamPreview(reading, frame) {
+  const job = { frames: new Set([frame]), ctl: new AbortController(), last: null };
+  S.pending.set(reading.id, job);
+  job.promise = runPreview(reading, job).finally(() => S.pending.get(reading.id) === job && S.pending.delete(reading.id));
+  return job.promise;
+}
+
+async function runPreview(reading, job) {
+  const ctl = job.ctl;
+  const live = () => [...job.frames].filter((f) => f.isConnected);
+  for (const f of live()) {
+    f.classList.remove("done");
+    $(".progress i", f).style.width = "0%";
+  }
   let raw = "", last = 0, timer = null;
-  const bar = $(".progress i", frame);
-  bar.style.width = "0%";
   const render = () => {
     timer = null;
     last = Date.now();
     const html = cleanHTML(raw);
     loadPhotos(photoQueries(html));
-    if (/<\/style>/i.test(html)) paint(frame, fillPhotos(html));
+    if (/<\/style>/i.test(html)) {
+      job.last = fillPhotos(html);
+      live().forEach((f) => paint(f, job.last));
+    }
   };
   try {
     const res = await fetch("/api/preview", {
@@ -232,7 +268,7 @@ async function streamPreview(reading, frame) {
         const ev = JSON.parse(line);
         if (ev.t === "d") {
           raw += ev.v;
-          bar.style.width = Math.min(96, 4 + raw.length / 110) + "%";
+          live().forEach((f) => ($(".progress i", f).style.width = Math.min(96, 4 + raw.length / 110) + "%"));
           if (!timer) timer = setTimeout(render, Math.max(0, 1600 - (Date.now() - last)));
         } else if (ev.t === "error") failed = ev.message;
       }
@@ -242,14 +278,13 @@ async function streamPreview(reading, frame) {
     const html = await withPhotos(cleanHTML(raw));
     if (!/<\w/.test(html)) throw new Error("The preview came back empty.");
     S.html[reading.id] = html;
-    paint(frame, html);
-    frame.classList.add("done");
+    live().forEach((f) => { paint(f, html); f.classList.add("done"); });
     return html;
   } catch (err) {
     clearTimeout(timer);
     if (err.name === "AbortError") return null;
-    frame.classList.add("done");
-    showError(frame, err.message, () => streamPreview(reading, frame));
+    S.pending.delete(reading.id);
+    live().forEach((f) => { f.classList.add("done"); showError(f, err.message, () => previewInto(reading, f)); });
     return null;
   }
 }
@@ -302,13 +337,11 @@ async function understand(extra = {}) {
   work.hidden = false;
   $("#saidText").textContent = S.text;
   $(".said").classList.add("thinking");
-  $("#heard").innerHTML = "";
-  for (const f of $$(".frame", stage)) f._ctl?.abort();
-  S.html = {};
-  S.readings = [];
-  const ratio = S.brief?.canvas ? `--w:${S.brief.canvas.w};--h:${S.brief.canvas.h}` : "--w:1280;--h:800";
-  stage.innerHTML = `<p class="status" id="status">${STATUS[0]}</p>
-    <div class="readings">${[0, 1, 2].map(() => ghostCard(ratio)).join("")}</div>`;
+  const round = { n: (S.rounds.at(-1)?.n || 0) + 1, label: roundLabel(extra), answered: S.answers.length, canvas: S.brief?.canvas, medium: S.brief?.medium, readings: [] };
+  S.rounds.push(round);
+  if (S.brief) renderHeard();
+  else $("#heard").innerHTML = "";
+  renderShell(true);
   let i = 0;
   const st = setInterval(() => ($("#status") ? ($("#status").textContent = STATUS[++i % STATUS.length]) : clearInterval(st)), 2600);
   scrollTo({ top: 0, behavior: "smooth" });
@@ -316,10 +349,12 @@ async function understand(extra = {}) {
   let shell = false;
   const queue = [];
   const openShell = () => {
+    round.canvas = S.brief.canvas;
+    round.medium = S.brief.medium;
     if (shell) return;
     shell = true;
     renderHeard();
-    renderShell();
+    renderShell(true);
   };
   try {
     const res = await fetch("/api/understand", {
@@ -342,12 +377,18 @@ async function understand(extra = {}) {
         openShell();
         renderHeard();
         queue.splice(0).forEach(addReading);
-        for (const r of readings) if (!S.readings.some((x) => x.id === r.id)) addReading(r);
+        for (const r of readings) addReading(r);
+        if (extra.rejected) S.fresh += 1;
+        $("#status")?.remove();
         renderQuestion();
+        S.busy = false;
+        renderNone();
       } else if (ev.t === "error") throw new Error(ev.message);
     }
   } catch (err) {
-    stage.innerHTML = `<p class="status" style="color:var(--red)">${esc(err.message)}</p><button class="ghost" type="button" id="retry">Try again</button>`;
+    if (!round.readings.length) S.rounds.splice(S.rounds.indexOf(round), 1);
+    renderShell(false);
+    stage.insertAdjacentHTML("afterbegin", `<div class="retry-row"><p class="status" style="color:var(--red)">${esc(err.message)}</p><button class="ghost" type="button" id="retry">Try again</button></div>`);
     $("#retry").onclick = () => understand(extra);
   } finally {
     clearInterval(st);
@@ -357,6 +398,24 @@ async function understand(extra = {}) {
 }
 
 const MEDIUM_LABEL = { website: "Website", app: "App screen", poster: "Poster", social: "Social graphic" };
+
+const FRESH_ROUNDS = 3; // "Show me others" rounds per request
+
+function roundLabel(extra) {
+  if (extra.rejected) return "New directions, unlike everything before";
+  if (!S.rounds.length) return "First directions";
+  const since = S.answers.slice(S.rounds.at(-1)?.answered || 0).map((a) => `“${a.a}”`).join(", ");
+  return since ? `After you answered ${since}` : "Another take";
+}
+
+const allReadings = () => S.rounds.flatMap((r) => r.readings);
+
+// One line per direction, so "Show me others" can steer clear of all of them.
+function summarize(r) {
+  const sp = r.spec || {};
+  return [sp.style, `palette ${(sp.palette || []).map((c) => c.hex).join(" ")}`, `type ${sp.typography?.display} / ${sp.typography?.body}`, `layout ${sp.layout}`, `signature ${sp.signature}`]
+    .filter(Boolean).join("; ").slice(0, 300);
+}
 
 function ghostCard(ratio) {
   return `<div class="card ghost-card"><div class="frame" style="${ratio}"><div class="shimmer"></div></div><div><div class="bar t"></div><div class="bar"></div><div class="bar s"></div></div></div>`;
@@ -374,19 +433,48 @@ function renderHeard() {
   $$("[data-medium]").forEach((el) => (el.onclick = () => { S.medium = el.dataset.medium; understand(); }));
 }
 
-function renderShell() {
-  const c = S.brief.canvas;
+function roundHTML(round, latest) {
+  const c = round.canvas || S.brief?.canvas || { w: 1280, h: 800 };
   const ratio = `--w:${c.w};--h:${c.h}`;
-  stage.innerHTML = `<div id="qslot"></div>
-    <div class="readings${c.h > c.w ? " tall" : ""}">${[0, 1, 2].map(() => ghostCard(ratio)).join("")}</div>
-    <form class="none" id="noneForm">
+  const n = Math.max(3, round.readings.length);
+  const cards = Array.from({ length: n }, (_, i) => (round.readings[i] ? cardHTML(round.readings[i], i, round) : ghostCard(ratio))).join("");
+  const head = S.rounds.length > 1 ? `<h4 class="round-h">${latest ? "Latest · " : ""}${esc(round.label)}</h4>` : "";
+  return `<section class="round" data-round="${round.n}">${head}<div class="readings${c.h > c.w ? " tall" : ""}">${cards}</div></section>`;
+}
+
+function renderShell(status = false) {
+  const rounds = [...S.rounds].reverse();
+  stage.innerHTML = `${status ? `<p class="status" id="status">${STATUS[0]}</p>` : ""}<div id="qslot"></div>
+    ${rounds.length ? roundHTML(rounds[0], true) : ""}
+    <div id="noneSlot"></div>
+    ${rounds.length > 1 ? `<div class="earlier"><h3 class="earlier-h">Everything made so far</h3>${rounds.slice(1).map((r) => roundHTML(r, false)).join("")}</div>` : ""}`;
+  for (const round of S.rounds) {
+    const sec = $(`.round[data-round="${round.n}"]`, stage);
+    if (!sec) continue;
+    round.readings.forEach((r, i) => wireCard($$(".readings > .card", sec)[i], r));
+  }
+}
+
+// "None of these" opens once Claude has no more questions for this round, and
+// gives three fresh directions unlike every one made so far, at most three times.
+function renderNone() {
+  const slot = $("#noneSlot");
+  if (!slot) return;
+  const asking = (S.brief?.questions || []).length > 0;
+  if (S.busy || !S.rounds.length || asking) return void (slot.innerHTML = "");
+  if (S.fresh >= FRESH_ROUNDS) {
+    slot.innerHTML = `<p class="none-done">That's all the fresh directions for this request. Pick the closest one and shape it, or edit your request at the top.</p>`;
+    return;
+  }
+  slot.innerHTML = `<form class="none" id="noneForm">
       <input id="noneInput" maxlength="600" placeholder="None of these? Say what's off…">
-      <button class="link" type="submit">Show me others</button>
+      <button class="link" type="submit">Show me new ones</button>
     </form>`;
   $("#noneForm").onsubmit = (e) => {
     e.preventDefault();
-    if (S.busy) return;
-    understand({ rejected: { titles: S.readings.map((r) => r.title), feedback: $("#noneInput").value.trim() } });
+    if (S.busy || S.fresh >= FRESH_ROUNDS) return;
+    const seen = allReadings().map((r) => ({ title: r.title, summary: summarize(r) }));
+    understand({ rejected: { seen, feedback: $("#noneInput").value.trim(), count: S.fresh + 1 } });
   };
 }
 
@@ -432,9 +520,9 @@ function renderQuestion() {
   $("#askGo").onclick = go;
 }
 
-function cardHTML(r, i) {
+function cardHTML(r, i, round) {
   return `<article class="card" data-id="${r.id}">
-    ${frameHTML()}
+    ${frameHTML("", round?.canvas, round?.medium)}
     <div>
       <span class="num">0${i + 1}</span>
       <h3>${esc(r.title)}</h3>
@@ -449,34 +537,36 @@ function cardHTML(r, i) {
   </article>`;
 }
 
+// Directions get ids unique to their round ("2a"), so every round keeps its own previews.
 function addReading(r) {
-  if (S.readings.some((x) => x.id === r.id)) return;
-  S.readings.push(r);
-  const i = S.readings.length - 1;
-  const ghost = $$(".readings > .card", stage)[i];
+  const round = S.rounds.at(-1);
+  if (!round) return;
+  const id = `${round.n}${r.id}`;
+  if (round.readings.some((x) => x.id === id)) return;
+  const reading = { ...r, id };
+  round.readings.push(reading);
+  const i = round.readings.length - 1;
+  const sec = $(`.round[data-round="${round.n}"]`, stage);
+  const ghost = sec && $$(".readings > .card", sec)[i];
   if (!ghost) return;
-  ghost.outerHTML = cardHTML(r, i);
-  wireCard($$(".readings > .card", stage)[i], r);
+  ghost.outerHTML = cardHTML(reading, i, round);
+  wireCard($$(".readings > .card", sec)[i], reading);
 }
 
 function wireCard(card, r) {
+  if (!card) return;
   const frame = $(".frame", card);
   frame.onclick = () => openLightbox(S.html[r.id]);
   $(".pick", card).onclick = () => choose(r);
-  if (S.html[r.id]) {
-    sizer.observe(frame);
-    paint(frame, S.html[r.id]);
-    frame.classList.add("done");
-  } else streamPreview(r, frame);
+  previewInto(r, frame);
 }
 
 function showReadings() {
   closePop();
   renderHeard();
-  renderShell();
+  renderShell(false);
   renderQuestion();
-  const list = S.readings.splice(0);
-  list.forEach(addReading);
+  renderNone();
 }
 
 // ---------- shaping one direction ----------
@@ -555,7 +645,7 @@ function showFocus(changed = []) {
   sizer.observe(frame);
   renderEdits();
   if (S.html[r.id]) startEditor(S.html[r.id]);
-  else streamPreview(r, frame).then((html) => html && S.frame === frame && startEditor(html));
+  else previewInto(r, frame).then((html) => html && S.frame === frame && startEditor(html));
 
   $("#full").onclick = () => openLightbox(S.ed ? S.ed.clean() : S.html[r.id]);
   $("#undo").onclick = undo;
@@ -942,6 +1032,9 @@ async function applyChanges() {
   $("#write").disabled = true;
   try {
     const out = await post("/api/refine", { brief: S.brief, reading: r, changes });
+    const round = S.rounds.find((x) => x.readings.some((y) => y.id === r.id));
+    out.reading.id = `${r.id}r${Date.now().toString(36).slice(-4)}`;
+    if (round) round.readings.push(structuredClone(out.reading));
     S.chosen = out.reading;
     S.original = out.reading.spec.palette.map((c) => c.hex.toLowerCase());
     S.tweaks = new Map();
@@ -949,9 +1042,6 @@ async function applyChanges() {
     S.undo = [];
     S.ed = null;
     S.saved = null;
-    delete S.html[r.id];
-    const i = S.readings.findIndex((x) => x.id === r.id);
-    if (i >= 0) S.readings[i] = structuredClone(out.reading);
     showFocus(out.changed || []);
   } catch (err) {
     toast(err.message, true);
@@ -1115,8 +1205,7 @@ function showOutput(out) {
   const frame = $(".side .frame", stage);
   sizer.observe(frame);
   frame.onclick = () => openLightbox(S.html[r.id]);
-  if (S.html[r.id]) { paint(frame, S.html[r.id]); frame.classList.add("done"); }
-  else streamPreview(r, frame);
+  previewInto(r, frame);
 
   let current = 0;
   const drawRender = () => {
@@ -1156,6 +1245,10 @@ function start(text) {
   S.answers = [];
   S.medium = null;
   S.brief = null;
+  stopPreviews();
+  S.rounds = [];
+  S.fresh = 0;
+  S.html = {};
   understand();
 }
 
@@ -1166,7 +1259,7 @@ input.addEventListener("keydown", (e) => {
 });
 $$("[data-try]").forEach((b) => (b.onclick = () => { input.value = b.dataset.try; autosize(); start(input.value); }));
 $("#editSaid").onclick = () => {
-  for (const f of $$(".frame", stage)) f._ctl?.abort();
+  stopPreviews();
   work.hidden = true;
   ask.hidden = false;
   input.value = S.text;

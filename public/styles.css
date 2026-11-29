@@ -132,6 +132,17 @@ button.chip.on { background: var(--ink); color: var(--paper); border-color: var(
 .none { display: flex; gap: 14px; align-items: flex-end; margin-top: 44px; max-width: 760px; border-bottom: 1px solid var(--line); padding-bottom: 10px; }
 .none input { flex: 1; border: 0; background: none; outline: none; font: italic 20px var(--serif); color: var(--ink); padding: 4px 0; }
 .none input::placeholder { color: #A39A8E; }
+.none-done { margin: 44px 0 0; max-width: 620px; font: italic 18px/1.4 var(--serif); color: var(--ink-2); }
+
+/* every round of directions stays: latest on top, earlier ones below */
+.round-h { margin: 34px 0 0; font: 500 11.5px var(--mono); letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+.round .readings { margin-top: 14px; }
+.earlier { margin-top: 72px; padding-top: 22px; border-top: 1px solid var(--line); }
+.earlier-h { margin: 0; font: 400 30px/1.1 var(--serif); }
+.earlier .round { opacity: .92; }
+.retry-row { display: flex; align-items: center; gap: 16px; margin-bottom: 6px; }
+.retry-row .status { margin: 0; }
+.retry-row .status::before { display: none; }
 
 /* preview frames */
 .frame {

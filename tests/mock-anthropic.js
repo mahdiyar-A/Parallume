@@ -48,7 +48,7 @@ export function startMock() {
     const stage = (String(body.messages?.[0]?.content).match(/STAGE: (\w+)/) || [])[1];
     requests.push({ url: req.url, headers: req.headers, body, stage });
     const b = behavior[stage] || {};
-    if (b.status) {
+    if (b.status && (!b.model || b.model === body.model)) {
       res.writeHead(b.status, { "content-type": "application/json" });
       return res.end(JSON.stringify({ type: "error", error: { type: b.type || "api_error", message: b.message || "mock error" } }));
     }

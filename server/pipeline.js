@@ -23,6 +23,11 @@ function api() {
 }
 
 export const model = () => process.env.PARALLUME_MODEL || "claude-opus-5-5";
+// Used once when the main model is overloaded or unreachable. Opus as well, so
+// quality holds; set PARALLUME_BACKUP_MODEL=off to disable.
+const backupModel = () => (process.env.PARALLUME_BACKUP_MODEL === "off" ? null : process.env.PARALLUME_BACKUP_MODEL || "claude-opus-5");
+const busyError = (err) =>
+  err instanceof Anthropic.APIConnectionError || err instanceof Anthropic.InternalServerError || err instanceof Anthropic.RateLimitError || [429, 500, 502, 503, 529].includes(err?.status);
 
 const SYSTEM = `You are Parallume, a senior art director. People describe what they want badly: vague words, half ideas, no design vocabulary. You translate that into precise professional design language that other AI tools (code generators and image generators) can execute exactly.
 
@@ -45,13 +50,20 @@ async function run({ content, schema, effort, maxTokens, onText }) {
     messages: [{ role: "user", content }],
     output_config: { effort, ...(schema ? { format: { type: "json_schema", schema } } : {}) },
   };
-  const attempt = async (fallbacks) => {
+  let streamed = false;
+  const attempt = async (fallbacks, m = model()) => {
+    const p = { ...params, model: m };
+    // fallbacks "default": a declined request is re-run server-side on the Opus
+    // model Anthropic recommends for it.
     const stream = fallbacks
-      ? api().beta.messages.stream({ ...params, betas: [FALLBACK_BETA], fallbacks: "default" })
-      : api().messages.stream(params);
+      ? api().beta.messages.stream({ ...p, betas: [FALLBACK_BETA], fallbacks: "default" })
+      : api().messages.stream(p);
     if (onText) {
       for await (const ev of stream) {
-        if (ev.type === "content_block_delta" && ev.delta.type === "text_delta") onText(ev.delta.text);
+        if (ev.type === "content_block_delta" && ev.delta.type === "text_delta") {
+          streamed = true;
+          onText(ev.delta.text);
+        }
       }
     }
     return stream.finalMessage();
@@ -61,10 +73,15 @@ async function run({ content, schema, effort, maxTokens, onText }) {
   try {
     msg = await attempt(useFallbacks);
   } catch (err) {
-    // If this account or region can't use the fallback beta, carry on without it.
     if (useFallbacks && err instanceof Anthropic.BadRequestError && /fallback|beta/i.test(err.message)) {
+      // This account or region can't use the fallback beta: carry on without it.
       useFallbacks = false;
       msg = await attempt(false);
+    } else if (!streamed && backupModel() && backupModel() !== model() && busyError(err)) {
+      // The main model is overloaded or unreachable even after the SDK's retries:
+      // run the same request once on the backup Opus model.
+      console.warn(`[model] ${model()} unavailable (${err.status || err.name}), using ${backupModel()}`);
+      msg = await attempt(false, backupModel());
     } else throw err;
   }
 
@@ -204,6 +221,8 @@ export function readingScanner(onBrief, onReading) {
 // Claude decides how many questions each round needs, within this budget for
 // the whole request. Only answered questions count against it.
 export const QUESTION_CAP = 5;
+// "Show me others" rounds per request.
+export const FRESH_CAP = 3;
 
 function finishBrief(b, text, left = QUESTION_CAP) {
   b.mediumOptions = (b.mediumOptions || []).filter((m) => m !== b.medium);
@@ -226,10 +245,15 @@ export async function understand(body, onEvent) {
   const left = QUESTION_CAP - answers.length;
   for (const a of answers) lines.push(`Asked "${clip(a.q, 200)}", they answered: "${clip(a.a, 200)}".`);
   if (body.rejected) {
+    const rj = body.rejected;
+    if (Number(rj.count) > FRESH_CAP) throw new UserError("That's all the fresh directions for this request. Pick the closest one and shape it.", 429);
+    const seen = (Array.isArray(rj.seen) ? rj.seen : (rj.titles || []).map((t) => ({ title: t })))
+      .filter((x) => x?.title).slice(0, 36)
+      .map((x) => `- ${clip(x.title, 80)}${x.summary ? `: ${clip(x.summary, 300)}` : ""}`);
     lines.push(
-      `You already offered: ${(body.rejected.titles || []).map((t) => clip(t, 80)).join("; ")}. None of them fit.`,
-      `What they said is off: """${clip(body.rejected.feedback, 600) || "(nothing specific)"}""".`,
-      "Offer three new readings that move clearly away from those and answer the feedback."
+      `They have already seen every direction below and want none of them:\n${seen.join("\n")}`,
+      `What they said is off: """${clip(rj.feedback, 600) || "(nothing specific)"}""".`,
+      "Offer three completely new readings that are nothing like any direction above: a different style movement, different type families (reuse none of the fonts above), a different layout archetype, palettes that share no main color with the ones above, and new signature ideas. They must still fit everything they stated and answered, and answer the feedback."
     );
   }
   lines.push(`
