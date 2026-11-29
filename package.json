@@ -2,7 +2,25 @@
   "name": "parallume",
   "version": "0.1.0",
   "private": true,
-  "description": "Say it badly. Parallume turns a vague design idea into the precise prompt an AI needs, and shows you what it means.",
+  "description": "Say it badly, we'll design it. Describe a design in your own words, see three real directions, shape one, and get the exact prompt for the AI tool you use.",
+  "homepage": "https://parallume.vercel.app",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/mahdiyar-A/Parallume.git"
+  },
+  "bugs": {
+    "url": "https://github.com/mahdiyar-A/Parallume/issues"
+  },
+  "keywords": [
+    "design",
+    "ai",
+    "prompt-engineering",
+    "claude",
+    "anthropic",
+    "flux",
+    "generative-ai",
+    "web-design"
+  ],
   "type": "module",
   "scripts": {
     "start": "node server/index.js",
