@@ -89,7 +89,9 @@ async function find(q, orientation, used) {
 }
 
 export async function photos(body) {
-  const queries = [...new Set((body.queries || []).map((q) => decode(q).trim().slice(0, 140)).filter(Boolean))].slice(0, 12);
+  // Answers are keyed by the exact text the page sent, so it can match them back
+  // even when the text is a long image prompt. Only the search itself is shortened.
+  const queries = [...new Set((body.queries || []).map((q) => decode(q).trim().slice(0, 1000)).filter(Boolean))].slice(0, 12);
   if (!queries.length) throw new UserError("No photo queries.");
   const orientation = ["landscape", "portrait", "square"].includes(body.orientation) ? body.orientation : "landscape";
   // With a fast open image model set up, previews get photos generated from the
@@ -103,7 +105,7 @@ export async function photos(body) {
   await Promise.all(queries.map(async (q) => {
     const key = `${orientation}|${q}`;
     if (!cache.has(key)) {
-      const url = await find(q, orientation, used);
+      const url = await find(q.slice(0, 140), orientation, used);
       if (url) used.add(url);
       cache.set(key, url);
     }
