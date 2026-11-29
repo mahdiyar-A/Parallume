@@ -390,14 +390,46 @@ function renderShell() {
   };
 }
 
+// Claude asks as many questions as this round needs (5 answered at most per
+// request). Pick a chip or type your own. A lone question goes on the click;
+// several wait for "Update directions" so answers can be changed first.
 function renderQuestion() {
   const b = S.brief, slot = $("#qslot");
-  if (!slot || !b.question?.text || !b.question.chips?.length) return;
-  slot.innerHTML = `<div class="ask-q"><span class="q">${esc(b.question.text)}</span>${b.question.chips.map((c) => `<button class="chip" type="button" data-answer="${esc(c)}">${esc(c)}</button>`).join("")}</div>`;
-  $$("[data-answer]", slot).forEach((el) => (el.onclick = () => {
-    S.answers.push({ q: b.question.text, a: el.dataset.answer });
+  const qs = (b.questions || []).filter((q) => q.text && q.chips?.length);
+  if (!slot || !qs.length) return;
+  const single = qs.length === 1;
+  const after = Math.max(0, (b.questionsLeft ?? 5) - qs.length);
+  const picked = new Map(); // question index -> answer
+  slot.innerHTML = `<div class="asks">${qs.map((q, i) => `
+    <div class="ask-q" data-q="${i}"><span class="q">${esc(q.text)}</span>${q.chips.map((c) => `<button class="chip" type="button" data-answer="${esc(c)}">${esc(c)}</button>`).join("")}<input class="ask-own" maxlength="120" placeholder="or type your own" aria-label="Your own answer"></div>`).join("")}
+    <div class="ask-go"${single ? " hidden" : ""}><button class="ghost" type="button" id="askGo" disabled>Update directions</button><span class="ask-left">${after ? `Up to ${after} more question${after > 1 ? "s" : ""} after this` : "Last questions"}</span></div>
+  </div>`;
+  const go = () => {
+    if (!picked.size || S.busy) return;
+    [...picked].sort((x, y) => x[0] - y[0]).forEach(([i, a]) => S.answers.push({ q: qs[i].text, a }));
     understand();
-  }));
+  };
+  const set = (i, a) => {
+    a ? picked.set(i, a) : picked.delete(i);
+    $$(`[data-q="${i}"] [data-answer]`, slot).forEach((el) => el.classList.toggle("on", el.dataset.answer === a));
+    const bt = $("#askGo");
+    bt.disabled = !picked.size;
+    bt.textContent = picked.size && picked.size < qs.length ? `Update with ${picked.size} of ${qs.length} answered` : "Update directions";
+  };
+  $$(".ask-q", slot).forEach((row) => {
+    const i = Number(row.dataset.q), own = $(".ask-own", row);
+    $$("[data-answer]", row).forEach((el) => (el.onclick = () => {
+      own.value = "";
+      const a = picked.get(i) === el.dataset.answer ? null : el.dataset.answer;
+      set(i, a);
+      if (single && a) go();
+    }));
+    own.oninput = () => set(i, own.value.trim().slice(0, 120) || null);
+    own.onkeydown = (e) => {
+      if (e.key === "Enter" && own.value.trim()) { e.preventDefault(); go(); }
+    };
+  });
+  $("#askGo").onclick = go;
 }
 
 function cardHTML(r, i) {

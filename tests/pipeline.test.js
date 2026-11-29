@@ -53,6 +53,25 @@ test("understand passes answers, forced medium and rejections to the model", asy
   assert.match(msg, /too beige/);
 });
 
+test("Claude picks how many questions to ask, within 5 answered per request", async () => {
+  let out = JSON.parse((await post("understand", { text: "bakery" })).text);
+  assert.deepEqual(out.questions.map((q) => q.text), ["Mostly bread or cakes?", "Walk-in or online?"], "empty questions dropped");
+  assert.equal(out.questionsLeft, 5);
+  assert.match(mock.requests.at(-1).body.messages[0].content, /at most 5 more \(5 in total for this request, 0 answered so far\)/);
+
+  const qa = (n) => Array.from({ length: n }, (_, i) => ({ q: `Q${i}`, a: `A${i}` }));
+  out = JSON.parse((await post("understand", { text: "bakery", answers: qa(4) })).text);
+  assert.equal(out.questions.length, 1, "trimmed to the one question left");
+  assert.match(mock.requests.at(-1).body.messages[0].content, /at most 1 more/);
+
+  out = JSON.parse((await post("understand", { text: "bakery", answers: qa(8) })).text);
+  assert.deepEqual(out.questions, [], "no questions once 5 are answered");
+  const msg = mock.requests.at(-1).body.messages[0].content;
+  assert.match(msg, /answered all 5 questions/);
+  assert.match(msg, /answered: "A4"/);
+  assert.doesNotMatch(msg, /answered: "A5"/, "answers past the cap are ignored");
+});
+
 test("every stage shares the identical cached system prompt", async () => {
   const systems = new Set(mock.requests.map((r) => r.body.system[0].text));
   assert.equal(systems.size, 1);

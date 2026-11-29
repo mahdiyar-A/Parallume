@@ -112,7 +112,7 @@ const UNDERSTAND = obj({
   heard: arr(str),
   assumed: arr(str),
   format: obj({ name: str, width: int, height: int }),
-  question: obj({ text: str, chips: arr(str) }),
+  questions: arr(obj({ text: str, chips: arr(str) })),
   readings: arr(READING),
 });
 
@@ -201,8 +201,17 @@ export function readingScanner(onBrief, onReading) {
   };
 }
 
-function finishBrief(b, text) {
+// Claude decides how many questions each round needs, within this budget for
+// the whole request. Only answered questions count against it.
+export const QUESTION_CAP = 5;
+
+function finishBrief(b, text, left = QUESTION_CAP) {
   b.mediumOptions = (b.mediumOptions || []).filter((m) => m !== b.medium);
+  b.questions = (b.questions || [])
+    .filter((q) => q?.text?.trim() && q.chips?.length)
+    .slice(0, Math.max(0, left))
+    .map((q) => ({ text: clip(q.text, 200), chips: q.chips.slice(0, 4).map((c) => clip(c, 40)) }));
+  b.questionsLeft = Math.max(0, left);
   b.text = text;
   b.canvas = canvasFor(b);
   return b;
@@ -213,7 +222,9 @@ export async function understand(body, onEvent) {
   if (!text) throw new UserError("Tell me what you want to make.");
   const lines = ["STAGE: understand", `The person wrote: """${text}"""`];
   if (MEDIA[body.medium]) lines.push(`They confirmed the medium: ${body.medium}. Use it.`);
-  for (const a of (body.answers || []).slice(0, 6)) lines.push(`Asked "${clip(a.q, 200)}", they answered: "${clip(a.a, 200)}".`);
+  const answers = (Array.isArray(body.answers) ? body.answers : []).filter((a) => a?.q && a?.a).slice(0, QUESTION_CAP);
+  const left = QUESTION_CAP - answers.length;
+  for (const a of answers) lines.push(`Asked "${clip(a.q, 200)}", they answered: "${clip(a.a, 200)}".`);
   if (body.rejected) {
     lines.push(
       `You already offered: ${(body.rejected.titles || []).map((t) => clip(t, 80)).join("; ")}. None of them fit.`,
@@ -244,18 +255,20 @@ Do this:
    - spec.motion: named techniques with parameters; for poster and social, describe the implied motion and how it would animate as a story or reel.
    - spec.texture, spec.imagery: what surfaces and visuals, and how they are made.
    - spec.signature: the one idea people would remember, something a template site would never do (an unexpected interaction, a typographic stunt, a material or metaphor taken from the subject). Make at least one of the three a wildcard that goes further than they asked while still fitting.
-6. question: the single question whose answer would most change the design, with 3-4 answer chips of 1-4 words. Use text "" and chips [] if they were specific enough.`);
+6. questions: ${left > 0
+    ? `you may ask at most ${left} more (${QUESTION_CAP} in total for this request, ${answers.length} answered so far), so spend them where they matter. You decide how many this round needs: none if you already have the whole picture, otherwise only the ones whose answers would clearly change which direction is right, most important first. Build on what they already answered and never ask about something they answered or stated. Each has text (short, everyday words) and 3-4 answer chips of 1-4 words that point toward clearly different directions; they can also type their own answer.`
+    : `return []. They have answered all ${QUESTION_CAP} questions, so commit to the picture you have.`}`);
 
   const ids = ["a", "b", "c"];
   let sent = 0;
   const onText = onEvent && readingScanner(
-    (brief) => onEvent({ t: "brief", brief: finishBrief(brief, text) }),
+    (brief) => onEvent({ t: "brief", brief: finishBrief(brief, text, left) }),
     (r) => { if (sent < 3) onEvent({ t: "reading", reading: cleanReading(r, ids[sent++]) }); }
   );
   const out = await run({ content: lines.join("\n"), schema: UNDERSTAND, effort: process.env.PARALLUME_EFFORT || "low", maxTokens: 20000, onText });
   out.readings = (out.readings || []).slice(0, 3).map((r, i) => cleanReading(r, ids[i]));
   if (out.readings.length === 0) throw new UserError("No directions came back. Try again.", 502);
-  finishBrief(out, text);
+  finishBrief(out, text, left);
   return out;
 }
 

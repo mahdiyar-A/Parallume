@@ -97,8 +97,15 @@ main { padding: 0 clamp(20px, 4vw, 56px) 96px; }
 button.chip { transition: background .2s, color .2s, border-color .2s; }
 button.chip:hover { border-color: var(--red); color: var(--red); }
 button.chip.on { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+.asks { display: grid; gap: 12px; }
 .ask-q { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; color: var(--ink); }
 .ask-q .q { font: italic 19px var(--serif); margin-right: 6px; }
+.ask-own { border: 0; border-bottom: 1px solid var(--line); background: none; padding: 3px 2px; width: 150px; font: 13.5px var(--sans); color: var(--ink); transition: border-color .2s, width .3s var(--ease); }
+.ask-own:focus { outline: none; border-color: var(--ink); width: 220px; }
+.ask-own::placeholder { color: var(--muted); }
+.ask-go { display: flex; align-items: center; gap: 14px; }
+.ask-go[hidden] { display: none; }
+.ask-left { font: 12px var(--mono); color: var(--muted); }
 
 .status { font: 13px var(--mono); color: var(--muted); margin: 28px 0 0; min-height: 20px; }
 .status::before { content: ""; display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--red); margin-right: 10px; animation: pulse 1.2s ease-in-out infinite; vertical-align: 1px; }

@@ -16,7 +16,7 @@ export const FIXTURES = {
   understand: {
     medium: "website", mediumOptions: ["website", "poster"], subject: "bakery", audience: "locals", goal: "orders",
     heard: ["bakery", "fancy"], assumed: ["local audience"], format: { name: "Desktop", width: 1280, height: 800 },
-    question: { text: "Mostly bread or cakes?", chips: ["Bread", "Cakes"] },
+    questions: [{ text: "Mostly bread or cakes?", chips: ["Bread", "Cakes"] }, { text: "Walk-in or online?", chips: ["Walk-in", "Online"] }, { text: "", chips: ["x"] }],
     readings: [reading("x", "Quiet Crumb", "#F5EFE3"), reading("y", "Night Oven", "#1A1410"), reading("z", "Sugar Riot", "#FFD3E0"), reading("w", "Extra", "#000000")],
   },
   refine: { reading: reading("q", "Quiet Crumb, darker", "#2B2420"), changed: ["Darker background"] },
