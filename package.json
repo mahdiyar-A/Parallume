@@ -2,7 +2,7 @@
   "name": "parallume",
   "version": "0.1.0",
   "private": true,
-  "description": "Get the exact prompt for the design you want. Parallume asks about your website, app or poster idea, shows you what the prompt will build, lets you change any part, and gives you one prompt for Claude, ChatGPT, v0, Midjourney and more.",
+  "description": "Parallume writes the prompt that gets AI to build your design right the first time. Describe a website, app or poster, answer questions tailored to your idea, and compare live designs. Edit any part, from text and colors to layout and feel. Then copy one prompt with every detail in it, written for Claude, ChatGPT, v0, Midjourney and more.",
   "homepage": "https://parallume.vercel.app",
   "repository": {
     "type": "git",

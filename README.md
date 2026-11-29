@@ -12,8 +12,8 @@
 
 <p align="center">
   <b>See it before you prompt it.</b><br>
-  Parallume writes the exact prompt for the website, app or poster you want,<br>
-  and shows you what it will build first, so you can change any part before you use it.
+  Parallume writes the prompt that gets AI to build your design right the first time,<br>
+  and shows you what it will build before you use it, so you can change any part.
 </p>
 
 ---
@@ -47,7 +47,7 @@ You stop arguing with the AI about what you meant, because you've already seen i
 
 ## Features
 
-### See the result before you write a single prompt
+### See it before you prompt it
 Normally you write a prompt, run it, and hope. With Parallume the order flips: you see the design first, change it until it's right, and only then get the prompt. The design on your screen is what the prompt describes, so there are no surprises when you paste it into your tool.
 
 ### Questions written for your idea, not a form
