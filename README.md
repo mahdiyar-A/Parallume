@@ -47,28 +47,33 @@ You stop arguing with the AI about what you meant, because you've already seen i
 
 ## Features
 
-### It asks before it guesses
-A vague request has many right answers, so Parallume doesn't guess. It asks a few short questions that actually change the design: who it's for, the mood, what to show first. Answer with one tap, or type your own answer. It tells you what it understood and what it assumed, so nothing is decided behind your back.
+### See the result before you write a single prompt
+Normally you write a prompt, run it, and hope. With Parallume the order flips: you see the design first, change it until it's right, and only then get the prompt. The design on your screen is what the prompt describes, so there are no surprises when you paste it into your tool.
+
+### Questions written for your idea, not a form
+Parallume reads what you typed and asks about that project only. A bakery website might get asked whether it should feel like a neighborhood shop or a pastry boutique. A gig poster might get asked whether it's for a punk show or a jazz night. That's up to five quick questions, each with suggested answers you can tap, or you can type your own. It also shows what it understood and what it assumed, so you can correct it before anything is built.
 
 ### Your idea as three real designs
-Not mood boards, not descriptions. Parallume builds three live designs from your idea, each a genuinely different take. "Fancy" might come back as quiet editorial luxury, a dark and dramatic version, and a bold, playful one. Each comes with real colors, real typefaces, layout and motion, so you can react to something real.
+Not mood boards, not descriptions. Parallume builds three live designs from your idea, each a genuinely different take with its own colors, typefaces, layout and motion. Every round stays in your gallery, so nothing you've seen is lost. If none of them is right, ask for new ones that look nothing like what came before.
 
-### Nothing you see is lost
-Every round stays in your gallery, so the direction you skipped earlier is one click away. If none of them is right, ask for new ones and get ideas completely unlike anything you've seen so far.
+### Change one part, keep the rest
+You don't have to start over to fix one thing. Change just the headline, one button or one color, and everything else stays as it is.
+- **Edit text directly** by clicking on it.
+- **Fine-tune any element:** its color, weight, spacing, corners, shadow or animation.
+- **Ask the AI** to change one element in your own words, like "rewrite it punchier" or "turn this into cards".
+- **Recolor the palette** and watch the whole design update live.
+- **Push the overall feel:** calmer or bolder, lighter or darker, airier or tighter, more serious or more playful, plus a note.
+- **Save, undo and reset** at any time, so trying ideas costs nothing.
 
-### Make it yours
-Pick a direction and shape it until it's right:
-- **Edit the design directly.** Change any text by clicking on it.
-- **Fine-tune any element.** Select it and adjust its color, weight, spacing, corners, shadow or animation.
-- **Point and ask.** Or tell the AI what to change in your own words: "rewrite it punchier", "turn this into cards".
-- **Recolor live.** Change any color in the palette and watch the whole design update.
-- **Push the overall feel.** Calmer or bolder, lighter or darker, airier or tighter, more serious or more playful, plus a note in your own words.
-- **Save, undo and reset** whenever you want, so trying ideas costs nothing.
+### One prompt with everything in it
+You copy one prompt, paste it once, and you're done. There's no follow-up message explaining what you meant. The prompt holds the whole design:
+- exact hex colors, font names and sizes
+- layout and motion timings
+- every edit you made and the feel you picked
+- your note
+- a list of generic AI clichés to stay away from
 
-### The prompt that builds exactly that
-When it looks right, Parallume writes the prompt from your saved design, not from your first rough description. The prompt carries everything: exact hex colors, font names, sizes, layout, motion timings, the one signature detail that makes the design yours, and a list of generic AI clichés to stay away from.
-
-Each prompt is written the way its tool understands best:
+It's written the way your tool understands best:
 
 | You're making | Prompts for |
 | --- | --- |
@@ -77,24 +82,30 @@ Each prompt is written the way its tool understands best:
 | Posters and flyers | Midjourney · Ideogram · ChatGPT Images · Gemini · FLUX |
 | Social graphics | Midjourney · Ideogram · ChatGPT Images · Gemini · FLUX |
 
+### Learn to speak design as you go
+Every choice comes with the name a designer would give it, such as an editorial serif, generous whitespace or a staggered fade-in. You see what your taste is called, and next time you know how to ask for it.
+
 ### A style kit you can keep
-Alongside the prompt you get the design's DNA: palette, font pairing, motion and keywords. You can reuse it across tools, hand it to a developer, or keep your brand consistent.
+Alongside the prompt you get the design's DNA: palette, font pairing, motion and keywords. Reuse it across tools, hand it to a developer, or keep a brand consistent.
 
 ### Render images right there
-For posters and social graphics, Parallume can draw the image in the app for free, so you see the result before taking it anywhere else.
+For posters and social graphics, Parallume can draw the image in the app for free, so you see the final picture before taking it anywhere else.
 
 ## Who it's for
 
-- **People with an idea and no design vocabulary.** These are founders, small businesses and creators who know the feeling they want but not what it's called.
-- **Designers and creative professionals.** You can explore several directions in minutes, then hand an AI tool a brief precise enough to follow.
+Parallume makes design possible for anyone, with no training or design software needed.
+
+- **Everyday people who want to make something.** You might be planning a birthday flyer, a portfolio, a menu for a café or a page for a side project. You know what you like, and Parallume handles the rest.
+- **Founders, small businesses and creators** who need a site or a graphic that looks considered, not templated.
+- **Designers and creative professionals** who want to explore several directions in minutes, then hand an AI tool a brief precise enough to follow.
 - **Developers and builders** who are tired of AI tools turning out the same generic look.
 
 ## How to use it
 
 1. **Describe it.** For example: *"a website for my bakery, fancy but not snobby"*.
-2. **Answer a few questions.** Tap or type.
-3. **Pick a direction and shape it.** Edit, recolor, adjust, save.
-4. **Copy your prompt.** Paste it into the tool you use and get what you designed.
+2. **Answer a few questions** written for your idea. Tap or type.
+3. **Pick a design and make it yours.** Change any part, see it update, save.
+4. **Copy your one prompt.** Paste it into your tool and get the design you already saw.
 
 **[Try it at parallume.vercel.app →](https://parallume.vercel.app)**
 
