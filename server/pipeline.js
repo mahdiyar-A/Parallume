@@ -221,14 +221,15 @@ export function readingScanner(onBrief, onReading) {
 // Claude decides how many questions each round needs, within this budget for
 // the whole request. Only answered questions count against it.
 export const QUESTION_CAP = 5;
+export const FIRST_ROUND_QUESTIONS = 3;
 // "Show me others" rounds per request.
 export const FRESH_CAP = 3;
 
-function finishBrief(b, text, left = QUESTION_CAP) {
+function finishBrief(b, text, left = QUESTION_CAP, ask = left) {
   b.mediumOptions = (b.mediumOptions || []).filter((m) => m !== b.medium);
   b.questions = (b.questions || [])
     .filter((q) => q?.text?.trim() && q.chips?.length)
-    .slice(0, Math.max(0, left))
+    .slice(0, Math.max(0, Math.min(left, ask)))
     .map((q) => ({ text: clip(q.text, 200), chips: q.chips.slice(0, 4).map((c) => clip(c, 40)) }));
   b.questionsLeft = Math.max(0, left);
   b.text = text;
@@ -243,13 +244,23 @@ export async function understand(body, onEvent) {
   if (MEDIA[body.medium]) lines.push(`They confirmed the medium: ${body.medium}. Use it.`);
   const answers = (Array.isArray(body.answers) ? body.answers : []).filter((a) => a?.q && a?.a).slice(0, QUESTION_CAP);
   const left = QUESTION_CAP - answers.length;
+  // Questions come in two rounds: 3 first, then the last 2. A fresh round
+  // ("none of these") comes after the questions, so it asks none.
+  const ask = body.rejected ? 0 : Math.min(answers.length === 0 ? FIRST_ROUND_QUESTIONS : QUESTION_CAP - FIRST_ROUND_QUESTIONS, left);
   for (const a of answers) lines.push(`Asked "${clip(a.q, 200)}", they answered: "${clip(a.a, 200)}".`);
+  const seenLines = (list) => (Array.isArray(list) ? list : []).filter((x) => x?.title).slice(0, 36)
+    .map((x) => `- ${clip(x.title, 80)}${x.summary ? `: ${clip(x.summary, 300)}` : ""}`);
+  const shown = seenLines(body.seen);
+  if (!body.rejected && shown.length) {
+    lines.push(
+      `Directions already shown for this request (they stay in their gallery):\n${shown.join("\n")}`,
+      "Make the three new readings follow their answers, and make each one clearly its own design, not a variation of any direction above: no repeated title, main palette, type pairing, layout archetype or signature idea."
+    );
+  }
   if (body.rejected) {
     const rj = body.rejected;
     if (Number(rj.count) > FRESH_CAP) throw new UserError("That's all the fresh directions for this request. Pick the closest one and shape it.", 429);
-    const seen = (Array.isArray(rj.seen) ? rj.seen : (rj.titles || []).map((t) => ({ title: t })))
-      .filter((x) => x?.title).slice(0, 36)
-      .map((x) => `- ${clip(x.title, 80)}${x.summary ? `: ${clip(x.summary, 300)}` : ""}`);
+    const seen = seenLines(Array.isArray(rj.seen) ? rj.seen : (rj.titles || []).map((t) => ({ title: t })));
     lines.push(
       `They have already seen every direction below and want none of them:\n${seen.join("\n")}`,
       `What they said is off: """${clip(rj.feedback, 600) || "(nothing specific)"}""".`,
@@ -279,20 +290,20 @@ Do this:
    - spec.motion: named techniques with parameters; for poster and social, describe the implied motion and how it would animate as a story or reel.
    - spec.texture, spec.imagery: what surfaces and visuals, and how they are made.
    - spec.signature: the one idea people would remember, something a template site would never do (an unexpected interaction, a typographic stunt, a material or metaphor taken from the subject). Make at least one of the three a wildcard that goes further than they asked while still fitting.
-6. questions: ${left > 0
-    ? `you may ask at most ${left} more (${QUESTION_CAP} in total for this request, ${answers.length} answered so far), so spend them where they matter. You decide how many this round needs: none if you already have the whole picture, otherwise only the ones whose answers would clearly change which direction is right, most important first. Build on what they already answered and never ask about something they answered or stated. Each has text (short, everyday words) and 3-4 answer chips of 1-4 words that point toward clearly different directions; they can also type their own answer.`
-    : `return []. They have answered all ${QUESTION_CAP} questions, so commit to the picture you have.`}`);
+6. questions: ${ask > 0
+    ? `ask exactly ${ask} this round (questions come ${FIRST_ROUND_QUESTIONS} first, then the last ${QUESTION_CAP - FIRST_ROUND_QUESTIONS}; ${answers.length} answered so far). Pick the ones whose answers would most change which direction is right, most important first. Build on what they already answered and never ask about something they answered or stated. Ask fewer only if their words already settle everything else. Each has text (short, everyday words) and 3-4 answer chips of 1-4 words that point toward clearly different directions; they can also type their own answer.`
+    : `return [] and commit to the picture you have.`}`);
 
   const ids = ["a", "b", "c"];
   let sent = 0;
   const onText = onEvent && readingScanner(
-    (brief) => onEvent({ t: "brief", brief: finishBrief(brief, text, left) }),
+    (brief) => onEvent({ t: "brief", brief: finishBrief(brief, text, left, ask) }),
     (r) => { if (sent < 3) onEvent({ t: "reading", reading: cleanReading(r, ids[sent++]) }); }
   );
   const out = await run({ content: lines.join("\n"), schema: UNDERSTAND, effort: process.env.PARALLUME_EFFORT || "low", maxTokens: 20000, onText });
   out.readings = (out.readings || []).slice(0, 3).map((r, i) => cleanReading(r, ids[i]));
   if (out.readings.length === 0) throw new UserError("No directions came back. Try again.", 502);
-  finishBrief(out, text, left);
+  finishBrief(out, text, left, ask);
   return out;
 }
 

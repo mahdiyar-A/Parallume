@@ -360,7 +360,7 @@ async function understand(extra = {}) {
     const res = await fetch("/api/understand", {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ text: S.text, medium: S.medium, answers: S.answers, stream: true, ...extra }),
+      body: JSON.stringify({ text: S.text, medium: S.medium, answers: S.answers, seen: extra.rejected ? undefined : allReadings().map((r) => ({ title: r.title, summary: summarize(r) })), stream: true, ...extra }),
     });
     if (!res.ok || !res.body) throw new Error((await res.json().catch(() => ({}))).error || "Something went wrong.");
     for await (const ev of ndjson(res)) {
@@ -455,8 +455,9 @@ function renderShell(status = false) {
   }
 }
 
-// "None of these" opens once Claude has no more questions for this round, and
-// gives three fresh directions unlike every one made so far, at most three times.
+// "None of these" is the last resort: it opens only once the questions are
+// done (3, then 2), and gives three fresh directions unlike every one made so
+// far, at most three times per request.
 function renderNone() {
   const slot = $("#noneSlot");
   if (!slot) return;

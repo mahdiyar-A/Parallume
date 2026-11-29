@@ -53,23 +53,37 @@ test("understand passes answers, forced medium and rejections to the model", asy
   assert.match(msg, /too beige/);
 });
 
-test("Claude picks how many questions to ask, within 5 answered per request", async () => {
+test("questions come 3 first, then the last 2, and stop at 5 answered", async () => {
+  const qa = (n) => Array.from({ length: n }, (_, i) => ({ q: `Q${i}`, a: `A${i}` }));
+  const last = () => mock.requests.at(-1).body.messages[0].content;
+
   let out = JSON.parse((await post("understand", { text: "bakery" })).text);
   assert.deepEqual(out.questions.map((q) => q.text), ["Mostly bread or cakes?", "Walk-in or online?"], "empty questions dropped");
   assert.equal(out.questionsLeft, 5);
-  assert.match(mock.requests.at(-1).body.messages[0].content, /at most 5 more \(5 in total for this request, 0 answered so far\)/);
+  assert.match(last(), /ask exactly 3 this round/);
 
-  const qa = (n) => Array.from({ length: n }, (_, i) => ({ q: `Q${i}`, a: `A${i}` }));
+  out = JSON.parse((await post("understand", { text: "bakery", answers: qa(3) })).text);
+  assert.equal(out.questions.length, 2);
+  assert.match(last(), /ask exactly 2 this round/);
+
   out = JSON.parse((await post("understand", { text: "bakery", answers: qa(4) })).text);
   assert.equal(out.questions.length, 1, "trimmed to the one question left");
-  assert.match(mock.requests.at(-1).body.messages[0].content, /at most 1 more/);
 
   out = JSON.parse((await post("understand", { text: "bakery", answers: qa(8) })).text);
   assert.deepEqual(out.questions, [], "no questions once 5 are answered");
+  assert.match(last(), /return \[\] and commit/);
+  assert.match(last(), /answered: "A4"/);
+  assert.doesNotMatch(last(), /answered: "A5"/, "answers past the cap are ignored");
+
+  out = JSON.parse((await post("understand", { text: "bakery", rejected: { seen: [{ title: "X" }], count: 1 } })).text);
+  assert.deepEqual(out.questions, [], "a fresh round asks nothing");
+});
+
+test("each round is told what was already shown so it does not repeat it", async () => {
+  await post("understand", { text: "bakery", answers: [{ q: "Bread?", a: "Cakes" }], seen: [{ title: "Quiet Crumb", summary: "Editorial; palette #F5EFE3" }] });
   const msg = mock.requests.at(-1).body.messages[0].content;
-  assert.match(msg, /answered all 5 questions/);
-  assert.match(msg, /answered: "A4"/);
-  assert.doesNotMatch(msg, /answered: "A5"/, "answers past the cap are ignored");
+  assert.match(msg, /Directions already shown[\s\S]*- Quiet Crumb: Editorial; palette #F5EFE3/);
+  assert.match(msg, /not a variation of any direction above/);
 });
 
 test("every stage shares the identical cached system prompt", async () => {
