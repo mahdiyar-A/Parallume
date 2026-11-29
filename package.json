@@ -2,7 +2,7 @@
   "name": "parallume",
   "version": "0.1.0",
   "private": true,
-  "description": "See your design before you build it. Parallume asks about your website, app or poster idea, shows it to you as real designs, lets you change the colors, fonts and text, then writes one prompt that gets your AI tool to build exactly that.",
+  "description": "Get the exact prompt for the design you want. Parallume asks about your website, app or poster idea, shows you what the prompt will build, lets you change any part, and gives you one prompt for Claude, ChatGPT, v0, Midjourney and more.",
   "homepage": "https://parallume.vercel.app",
   "repository": {
     "type": "git",

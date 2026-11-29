@@ -1,5 +1,5 @@
 <p align="center">
-  <a href="https://parallume.vercel.app"><img src="docs/banner.png" alt="Parallume: say it badly, we'll design it" width="100%"></a>
+  <a href="https://parallume.vercel.app"><img src="docs/banner.png" alt="Parallume: see it before you prompt it" width="100%"></a>
 </p>
 
 <p align="center">
@@ -11,9 +11,9 @@
 </p>
 
 <p align="center">
-  <b>See your design before you build it.</b><br>
-  Parallume asks about your idea, shows it to you as real designs you can edit and make your own,<br>
-  then writes the exact prompt so any AI tool builds what you actually meant.
+  <b>See it before you prompt it.</b><br>
+  Parallume writes the exact prompt for the website, app or poster you want,<br>
+  and shows you what it will build first, so you can change any part before you use it.
 </p>
 
 ---
@@ -37,7 +37,7 @@ Professional designers hit the same wall from the other side. They know exactly 
 
 ## What Parallume does
 
-Parallume closes that gap. You describe what you want in your own words, however rough. Parallume asks the questions a good designer would ask. It shows your idea as real, live designs and lets you shape them until they look right. Then it hands you a prompt written for your AI tool that gets it built.
+Parallume closes that gap by writing the prompt for you, and the prompt is the point. You describe what you want in your own words, however rough, and Parallume asks the questions a good designer would ask. Before you use the prompt, you see exactly what it will build, and you can change any part of it. When it looks right, you copy one prompt into your AI tool and get that design.
 
 You stop arguing with the AI about what you meant, because you've already seen it, changed it and approved it.
 
