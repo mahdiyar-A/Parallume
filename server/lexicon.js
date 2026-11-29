@@ -20,14 +20,14 @@ export const MEDIA = {
   },
   poster: {
     label: "Poster / flyer",
-    targets: ["chatgpt_image", "midjourney", "gemini_image", "ideogram"],
+    targets: ["flux", "chatgpt_image", "midjourney", "gemini_image", "ideogram"],
     canvas: "Portrait poster, 2:3 (e.g. 24x36 in, or 1080x1620 px for preview). A4/A3 if they say flyer or print.",
     conventions:
       "One dominant focal point, a strict type hierarchy (headline, key info, details), date/place/call to action legible from distance, safe margins, bleed for print.",
   },
   social: {
     label: "Social graphic",
-    targets: ["chatgpt_image", "midjourney", "gemini_image", "ideogram"],
+    targets: ["flux", "chatgpt_image", "midjourney", "gemini_image", "ideogram"],
     canvas:
       "Instagram post 1080x1350 (4:5) by default. Story/Reel 1080x1920 (9:16). YouTube thumbnail 1280x720. LinkedIn banner 1584x396. X post 1600x900.",
     conventions:
@@ -44,6 +44,7 @@ export const TARGETS = {
   chatgpt_image: { label: "ChatGPT Images", kind: "image", style: "Full descriptive sentences in natural language: subject, composition, style, lighting, palette, then the exact text to render in quotes with its placement. State the aspect ratio. It renders text well; keep text short." },
   midjourney: { label: "Midjourney", kind: "image", style: "Comma-separated visual phrases from most to least important: subject, medium/style, composition, lighting, color, texture, references to art movements (not living artists). End with parameters like --ar 4:5 --style raw --v 7. Midjourney is weak at exact text: keep words to 1-3 or plan to add type after." },
   gemini_image: { label: "Gemini (Nano Banana)", kind: "image", style: "Conversational and specific, like briefing a designer: what it is, the layout from top to bottom, exact text in quotes, colors by name and hex, mood. Mention the aspect ratio." },
+  flux: { label: "FLUX (renders here, free)", kind: "image", style: "Parallume renders this prompt itself with the open FLUX.1 [schnell] model, exactly as written, so it must stand alone and leave nothing to chance. Plain descriptive sentences, most important first: the subject and focal point; composition and camera (angle, lens, framing, where empty space sits for type); lighting; colors by name with their hex in brackets (FLUX follows color words better than codes); materials and texture; mood and the style or medium (for example risograph print, Swiss poster, 35mm editorial photo). On-image text: at most 4 words, in double quotes, with its type style and placement; FLUX spells short text well and long text badly. No parameters, weights or negative prompt (schnell ignores them). 60-120 words." },
   ideogram: { label: "Ideogram", kind: "image", style: "Lead with the typography and text (Ideogram's strength), in quotes, with font character (e.g. 'condensed grotesque, all caps'). Then layout, palette, style. Choose the Design style for graphic work." },
 };
 

@@ -3,6 +3,7 @@
 // failing one (bad key, rate limit) falls through to the next: Pexels,
 // Unsplash and Pixabay need a free key; Openverse needs none.
 import { UserError } from "./pipeline.js";
+import { fastImagesOn, seedFor } from "./imagegen.js";
 
 const cache = new Map(); // query -> url | null
 const TIMEOUT = 7000;
@@ -91,6 +92,12 @@ export async function photos(body) {
   const queries = [...new Set((body.queries || []).map((q) => decode(q).trim().slice(0, 140)).filter(Boolean))].slice(0, 12);
   if (!queries.length) throw new UserError("No photo queries.");
   const orientation = ["landscape", "portrait", "square"].includes(body.orientation) ? body.orientation : "landscape";
+  // With a fast open image model set up, previews get photos generated from the
+  // exact prompt Claude wrote instead of the nearest stock match. The URL is
+  // the recipe: prompt + seed, drawn by FLUX.1 [schnell].
+  if (fastImagesOn() && process.env.PHOTO_SOURCE !== "stock" && !body.stock) {
+    return { source: "FLUX.1 [schnell]", photos: Object.fromEntries(queries.map((q) => [q, `/api/image?p=${encodeURIComponent(q)}&seed=${seedFor(q)}&o=${orientation}`])) };
+  }
   const used = new Set([...cache.values()].filter(Boolean));
   const out = {};
   await Promise.all(queries.map(async (q) => {
@@ -102,5 +109,5 @@ export async function photos(body) {
     }
     out[q] = cache.get(key);
   }));
-  return { photos: out };
+  return { source: "stock", photos: out };
 }

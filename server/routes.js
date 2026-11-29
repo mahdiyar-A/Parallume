@@ -1,6 +1,7 @@
 // HTTP handlers shared by the local server and the Vercel functions in api/.
 import { understand, refine, preview, prompt, edit, describeError, model, UserError } from "./pipeline.js";
 import { photos } from "./photos.js";
+import { render, imageBytes, imagesStatus } from "./imagegen.js";
 
 const MAX_BODY = 256 * 1024;
 
@@ -26,11 +27,30 @@ function sendJSON(res, status, data) {
   res.end(JSON.stringify(data));
 }
 
-const JSON_STAGES = { understand, refine, prompt, edit, photos };
+const JSON_STAGES = { understand, refine, prompt, edit, photos, render };
 
 export async function handle(name, req, res) {
   if (name === "health") {
-    return sendJSON(res, 200, { ok: true, ready: Boolean(process.env.ANTHROPIC_API_KEY), model: model() });
+    return sendJSON(res, 200, { ok: true, ready: Boolean(process.env.ANTHROPIC_API_KEY), model: model(), images: imagesStatus() });
+  }
+  if (name === "image" && req.method === "GET") {
+    // One generated photo for a live preview. Same URL, same image, so it caches forever.
+    const q = Object.fromEntries(new URL(req.url, "http://local").searchParams);
+    try {
+      const out = await imageBytes(q);
+      res.writeHead(200, { "content-type": out.type, "cache-control": "public, max-age=31536000, immutable", "x-recipe": encodeURIComponent(JSON.stringify(out.recipe)).slice(0, 4000) });
+      return res.end(out.bytes);
+    } catch (err) {
+      // Never leave an empty slot in a design: fall back to a stock photo.
+      const stock = await photos({ queries: [String(q.p || "")], orientation: q.o, stock: true }).catch(() => null);
+      const url = stock && Object.values(stock.photos)[0];
+      if (url) {
+        res.writeHead(302, { location: url, "cache-control": "no-store" });
+        return res.end();
+      }
+      const e = describeError(err);
+      return sendJSON(res, e.status, { error: e.message });
+    }
   }
   if (req.method !== "POST") return sendJSON(res, 405, { error: "Use POST." });
 

@@ -24,7 +24,16 @@ browser ──► /api/understand ──► Claude (structured JSON: medium, for
         ──► /api/preview ×3 ──► Claude (streams self-contained HTML, rendered in sandboxed iframes)
         ──► /api/refine     ──► Claude (updated spec from palette edits, tweaks, notes)
         ──► /api/prompt     ──► Claude (per-tool prompts + style kit + avoid list)
+        ──► /api/photos     ──► open image model or stock photos for <img data-photo> slots
+        ──► /api/render     ──► open image model draws an image prompt, returns image + recipe
 ```
+
+**Claude is the brain, open models draw.** Claude Opus does all the thinking: reading the request, the creative questions, the directions, the previews and every prompt. Image generation goes to free, open-weight models:
+
+- **FLUX.1 [schnell] on Cloudflare Workers AI** (free daily allowance, a few seconds per image). It draws the photos inside previews and renders the FLUX prompt on the output page.
+- **AI Horde** (no key, volunteer GPUs, open SDXL models) as a slow fallback for on-demand renders when Cloudflare isn't set up. Expect a queue of several minutes.
+
+Every image keeps its **recipe**: model, the exact prompt Claude wrote, seed, size and steps. The seed comes from the prompt, so the same prompt on the same model draws the same image, and the recipe goes back to Claude when it writes the final prompts. Preview photo URLs are the recipe themselves (`/api/image?p=<prompt>&seed=<n>`).
 
 - The design knowledge lives in `server/lexicon.js`. It holds:
   - vague words mapped to their professional interpretations
@@ -59,6 +68,9 @@ Optional settings in `.env`:
 | `UNSPLASH_ACCESS_KEY` | none | Optional free Access Key from unsplash.com/developers for high-quality stock photos in previews. |
 | `PIXABAY_API_KEY` | none | Optional free key from pixabay.com/api/docs, also a fallback when Unsplash hits its rate limit. |
 | `PEXELS_API_KEY` | none | Optional key from pexels.com/api. Photo providers are tried Pexels, Unsplash, Pixabay; with none set, photos come from Openverse (no key needed). |
+| `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_API_TOKEN` | none | Turns on free image generation with FLUX.1 [schnell] (Workers AI token). With these set, preview photos are generated from Claude's prompts instead of searched. |
+| `PHOTO_SOURCE` | `auto` | Set to `stock` to keep stock photos in previews even when an image model is set up. |
+| `HORDE` | `on` | Set to `off` to disable the AI Horde fallback. `HORDE_API_KEY` (free at aihorde.net) gives better queue priority than anonymous. |
 | `PORT` | `4800` | The local port the server listens on. |
 
 ## Tests

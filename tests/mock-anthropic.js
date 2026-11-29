@@ -39,6 +39,12 @@ export function startMock() {
     let raw = "";
     for await (const c of req) raw += c;
     const body = JSON.parse(raw || "{}");
+    if (req.url.includes("/ai/run/")) {
+      // Stand-in for Cloudflare Workers AI image models.
+      requests.push({ url: req.url, headers: req.headers, body, stage: "image" });
+      res.writeHead(200, { "content-type": "application/json" });
+      return res.end(JSON.stringify({ success: true, errors: [], result: { image: Buffer.from("fake-jpeg-bytes").toString("base64") } }));
+    }
     const stage = (String(body.messages?.[0]?.content).match(/STAGE: (\w+)/) || [])[1];
     requests.push({ url: req.url, headers: req.headers, body, stage });
     const b = behavior[stage] || {};
