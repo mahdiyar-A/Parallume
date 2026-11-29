@@ -165,7 +165,7 @@ function fillPhotos(html) {
 // The record Claude gets of every photo in the design: its prompt and exactly
 // where the pixels came from (a generation recipe or a stock URL).
 function imageRecords() {
-  const html = S.ed ? S.ed.clean() : S.html[S.chosen?.id] || "";
+  const html = S.saved?.html || S.html[S.chosen?.id] || "";
   const doc = new DOMParser().parseFromString(html, "text/html");
   return [...doc.querySelectorAll("img[data-photo]")].slice(0, 8).map((img) => {
     const src = img.getAttribute("src");
@@ -497,6 +497,7 @@ function choose(r) {
   S.edits = [];
   S.undo = [];
   S.ed = null;
+  S.saved = null;
   showFocus();
 }
 
@@ -508,9 +509,10 @@ function showFocus(changed = []) {
     <div class="focus${kind ? " narrow" : ""}">
       <div class="viewer ${kind}">
         <div class="vbar">
-          <div class="seg" role="group" aria-label="Preview mode"><button type="button" data-mode="edit" class="on">Edit</button><button type="button" data-mode="play">Play</button></div>
           <span class="hint" id="hint">Click anything on the design to change it</span>
           <button class="link" type="button" id="undo" hidden>Undo</button>
+          <button class="link" type="button" id="reset" hidden>Reset to saved</button>
+          <button class="save" type="button" id="save" disabled>Saved</button>
           <button class="link" type="button" id="full">Full size</button>
         </div>
         ${frameHTML()}
@@ -534,7 +536,7 @@ function showFocus(changed = []) {
           <div class="sw" data-i="${i}"><label style="background:${c.hex}"><input type="color" value="${c.hex}" aria-label="${esc(c.name)}"></label>
           <span>${esc(c.name)}</span><span class="hex">${c.hex}</span></div>`).join("")}
         </div>
-        <h4>Overall feel <span class="sub">· rebuilds the design</span></h4>
+        <h4>Overall feel <span class="sub">· goes into your prompts; Rebuild to preview it</span></h4>
         <div class="mc">${CHOICES.map(([k, a, z]) => `
           <div class="mc-row"><span>${k}</span><div class="seg" data-k="${k}">
             <button type="button" data-v="${a}">${a}</button><button type="button" data-v="" class="on">As is</button><button type="button" data-v="${z}">${z}</button>
@@ -555,13 +557,15 @@ function showFocus(changed = []) {
   if (S.html[r.id]) startEditor(S.html[r.id]);
   else streamPreview(r, frame).then((html) => html && S.frame === frame && startEditor(html));
 
-  $$("[data-mode]", stage).forEach((bt) => (bt.onclick = () => setMode(bt.dataset.mode === "edit")));
-  $("#full").onclick = () => openLightbox(S.html[r.id]);
+  $("#full").onclick = () => openLightbox(S.ed ? S.ed.clean() : S.html[r.id]);
   $("#undo").onclick = undo;
+  $("#reset").onclick = resetToSaved;
+  $("#save").onclick = save;
 
   const dirty = () => {
     const edited = sp.palette.some((c, i) => c.hex.toLowerCase() !== S.original[i]);
     $("#apply").disabled = !(edited || S.tweaks.size || $("#note").value.trim());
+    promptsChanged();
   };
   $$(".sw input", stage).forEach((inp) => {
     inp.oninput = () => {
@@ -572,10 +576,21 @@ function showFocus(changed = []) {
       $(".hex", sw).textContent = inp.value;
       sw.classList.toggle("edited", inp.value.toLowerCase() !== S.original[i]);
       // Recolor the live design instantly, everywhere that color is used.
+      // Recolor from the design as it was when this drag started, so fast drags
+      // land, and so one Undo takes the whole drag back.
       if (S.ed) {
-        const html = S.ed.clean().replace(new RegExp(prev.replace("#", "#?"), "gi"), (m) => (m.startsWith("#") ? inp.value : inp.value.slice(1)));
+        if (frame._drag?.i !== i) {
+          frame._drag = { i, from: prev, base: S.ed.clean(), before: { html: S.ed.render().replace(EDITOR_SCRIPT, ""), edits: [...S.edits], palette: paletteNow().map((h, k) => (k === i ? prev : h)) } };
+        }
+        const d = frame._drag;
+        const html = d.base.replace(new RegExp(d.from.replace("#", "#?"), "gi"), (m) => (m.startsWith("#") ? inp.value : inp.value.slice(1)));
         clearTimeout(frame._recolor);
-        frame._recolor = setTimeout(() => startEditor(html), 150);
+        frame._recolor = setTimeout(() => {
+          S.undo.push(d.before);
+          if (S.undo.length > 30) S.undo.shift();
+          frame._drag = null;
+          startEditor(html, false);
+        }, 150);
       }
       dirty();
     };
@@ -596,10 +611,52 @@ function showFocus(changed = []) {
 
 // ----- click-to-edit -----
 
-function startEditor(html) {
+// Edits change the live design right away; Save makes them the version the
+// prompts are written from, and Reset goes back to the last save.
+function startEditor(html, fresh = true) {
+  const keep = S.ed?.next || 0;
   S.ed = new EditableDoc(html);
-  S.html[S.chosen.id] = S.ed.clean();
+  S.ed.next = Math.max(S.ed.next, keep);
   S.editing = true;
+  if (fresh) markSaved();
+  rerender();
+}
+
+function markSaved() {
+  S.saved = { html: S.ed.clean(), edits: [...S.edits], palette: paletteNow() };
+  S.html[S.chosen.id] = S.saved.html;
+  syncSave();
+  promptsChanged();
+}
+
+const unsaved = () => !!(S.ed && S.saved && S.ed.clean() !== S.saved.html);
+
+function syncSave() {
+  const d = unsaved(), save = $("#save"), reset = $("#reset"), u = $("#undo"), w = $("#write");
+  if (save) { save.disabled = !d; save.textContent = d ? "Save" : "Saved"; }
+  if (reset) reset.hidden = !d;
+  if (u) u.hidden = !S.undo.length;
+  if ($("#hint")) $("#hint").textContent = d ? "Unsaved changes" : "Click anything on the design to change it";
+  if (w && !w.disabled) w.innerHTML = `${d ? "Save &amp; write" : "Write"} my prompts <span aria-hidden="true">→</span>`;
+}
+
+function save() {
+  if (!unsaved()) return;
+  closePop();
+  markSaved();
+  toast("Saved. Your prompts will use this version.");
+}
+
+function resetToSaved() {
+  if (!S.saved || !unsaved()) return;
+  closePop();
+  snapshot(); // so Undo can bring the changes back
+  const keep = S.ed.next;
+  S.ed = new EditableDoc(S.saved.html);
+  S.ed.next = Math.max(S.ed.next, keep);
+  S.edits = [...S.saved.edits];
+  setPalette(S.saved.palette);
+  renderEdits();
   rerender();
 }
 
@@ -608,8 +665,7 @@ function rerender() {
   if (!frame || !S.ed) return;
   paint(frame, S.ed.render());
   frame.classList.add("done");
-  const u = $("#undo");
-  if (u) u.hidden = !S.undo.length;
+  syncSave();
 }
 
 function frameWin() {
@@ -620,16 +676,25 @@ function isPreviewWindow(w) {
   return !!S.frame && $$("iframe", S.frame).some((f) => f.contentWindow === w);
 }
 
-function setMode(edit) {
-  S.editing = edit;
-  closePop();
-  $$("[data-mode]", stage).forEach((b) => b.classList.toggle("on", (b.dataset.mode === "edit") === edit));
-  $("#hint").textContent = edit ? "Click anything on the design to change it" : "Hover and play with it";
-  frameWin()?.postMessage({ pl: "mode", on: edit }, "*");
+const paletteNow = () => S.chosen.spec.palette.map((c) => c.hex);
+
+// Put the palette (and its swatches in the panel) back to a remembered state.
+function setPalette(hexes) {
+  if (!hexes) return;
+  S.chosen.spec.palette.forEach((c, i) => {
+    if (!hexes[i]) return;
+    c.hex = hexes[i];
+    const sw = $(`.sw[data-i="${i}"]`, stage);
+    if (!sw) return;
+    $("label", sw).style.background = c.hex;
+    $(".hex", sw).textContent = c.hex;
+    $("input", sw).value = c.hex;
+    sw.classList.toggle("edited", c.hex.toLowerCase() !== S.original[i]);
+  });
 }
 
 function snapshot() {
-  S.undo.push({ html: S.ed.render().replace(EDITOR_SCRIPT, ""), edits: S.edits.length });
+  S.undo.push({ html: S.ed.render().replace(EDITOR_SCRIPT, ""), edits: [...S.edits], palette: paletteNow() });
   if (S.undo.length > 30) S.undo.shift();
 }
 
@@ -640,20 +705,16 @@ function undo() {
   const keep = S.ed.next;
   S.ed = new EditableDoc(last.html);
   S.ed.next = Math.max(S.ed.next, keep);
-  S.edits.length = last.edits;
-  S.html[S.chosen.id] = S.ed.clean();
+  S.edits = [...last.edits];
+  setPalette(last.palette);
   renderEdits();
   rerender();
-  promptsChanged();
 }
 
 function record(text) {
   S.edits.push(text);
-  S.html[S.chosen.id] = S.ed.clean();
   renderEdits();
-  const u = $("#undo");
-  if (u) u.hidden = false;
-  promptsChanged();
+  syncSave();
 }
 
 function renderEdits() {
@@ -665,7 +726,6 @@ function renderEdits() {
 addEventListener("message", (e) => {
   const m = e.data || {};
   if (!m.pl || !isPreviewWindow(e.source)) return;
-  if (m.pl === "ready" && !S.editing) e.source.postMessage({ pl: "mode", on: false }, "*");
   if (m.pl === "select" && S.editing) openPop(m.info);
   if (m.pl === "text" && S.textEdit?.id === m.id) {
     const { before, label } = S.textEdit;
@@ -888,6 +948,7 @@ async function applyChanges() {
     S.edits = [];
     S.undo = [];
     S.ed = null;
+    S.saved = null;
     delete S.html[r.id];
     const i = S.readings.findIndex((x) => x.id === r.id);
     if (i >= 0) S.readings[i] = structuredClone(out.reading);
@@ -914,14 +975,18 @@ function loadFont(name) {
 
 // Prompts are written in the background while the person looks and edits,
 // so "Write my prompts" is usually instant.
+function adjustments() {
+  return { tweaks: [...S.tweaks].map(([k, v]) => `${k}: ${v}`), note: $("#note")?.value.trim() || "" };
+}
+
 function promptKey() {
-  return JSON.stringify([S.chosen?.spec, S.edits]);
+  return JSON.stringify([S.chosen?.spec, S.saved?.edits || [], adjustments()]);
 }
 
 function prefetchPrompts() {
   const key = promptKey();
   if (S.job?.key === key) return S.job.promise;
-  const promise = post("/api/prompt", { brief: S.brief, reading: S.chosen, edits: S.edits, images: imageRecords() });
+  const promise = post("/api/prompt", { brief: S.brief, reading: S.chosen, edits: S.saved?.edits || [], adjust: adjustments(), images: imageRecords() });
   promise.catch(() => {});
   S.job = { key, promise };
   return promise;
@@ -934,6 +999,7 @@ function promptsChanged() {
 
 async function writePrompts() {
   closePop();
+  if (unsaved()) markSaved();
   clearTimeout(S.jobTimer);
   const btn = $("#write");
   btn.disabled = true;
@@ -949,6 +1015,7 @@ async function writePrompts() {
     toast(err.message, true);
     btn.disabled = false;
     btn.innerHTML = `Write my prompts <span aria-hidden="true">→</span>`;
+    syncSave();
   }
 }
 

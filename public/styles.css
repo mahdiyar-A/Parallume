@@ -252,6 +252,9 @@ button.chip.on { background: var(--ink); color: var(--paper); border-color: var(
 /* ---------- editing the design ---------- */
 .vbar { display: flex; align-items: center; gap: 14px; margin-bottom: 10px; flex-wrap: wrap; }
 .vbar .hint { font-size: 13px; color: var(--muted); flex: 1; }
+.vbar .save { border: 1px solid var(--ink); background: var(--ink); color: var(--paper); border-radius: 999px; padding: 5px 16px; font: 500 13px var(--sans); transition: background .2s, color .2s, border-color .2s, opacity .2s; }
+.vbar .save:hover:not(:disabled) { background: var(--red); border-color: var(--red); color: #fff; }
+.vbar .save:disabled { background: none; color: var(--muted); border-color: var(--line); cursor: default; }
 .seg { display: inline-flex; border: 1px solid var(--ink); border-radius: 999px; padding: 2px; }
 .seg button { border: 0; background: none; border-radius: 999px; padding: 5px 13px; font: 500 13px var(--sans); color: var(--ink-2); transition: background .2s, color .2s; }
 .seg button.on { background: var(--ink); color: var(--paper); }

@@ -350,6 +350,16 @@ function edits(body) {
   return list.length ? `They hand-tuned the design afterwards. Treat these as final and reflect them in every prompt:\n${list.join("\n")}\n\n` : "";
 }
 
+// "Overall feel" picks and the note they chose but did not rebuild with: the
+// prompts should describe the design with these applied.
+function adjust(body) {
+  const a = body.adjust || {};
+  const tweaks = (Array.isArray(a.tweaks) ? a.tweaks : []).slice(0, 8).map((t) => clip(t, 40)).filter(Boolean);
+  const note = clip(a.note, 800).trim();
+  if (!tweaks.length && !note) return "";
+  return `On top of the design above, they asked for these changes. Apply them in every prompt as if the design already had them, and keep everything else:\n${tweaks.length ? `- Overall feel: ${tweaks.join(", ")}\n` : ""}${note ? `- Their note: """${note}"""\n` : ""}\n`;
+}
+
 // Rework one element of the live preview from a plain instruction.
 export async function edit(body) {
   const { brief, reading, snippet, css, instruction } = body;
@@ -390,7 +400,7 @@ ${describe(brief)}
 Chosen direction "${clip(reading.title, 80)}":
 ${JSON.stringify(reading.spec)}
 
-${edits(body)}${imagery(body)}Targets, in this order: ${targets.map((t) => `${t} (${TARGETS[t].label})`).join(", ")}.
+${edits(body)}${adjust(body)}${imagery(body)}Targets, in this order: ${targets.map((t) => `${t} (${TARGETS[t].label})`).join(", ")}.
 
 For each target write one prompt in that tool's preferred style (see "How each target AI wants to be prompted"). Each prompt stands on its own and covers: what it is and who it is for; the medium and exact size (${c.w}x${c.h}px${brief.format?.name ? `, ${brief.format.name}` : ""}); the layout or composition from top to bottom; exact palette hex values with roles; exact font families with sizes and weights; the signature idea; real copy to use; and a final line naming what to avoid.
 - Code targets also get: sections and components, motion with parameters, responsive behavior, accessibility (contrast, focus states, reduced motion) and single-file output.

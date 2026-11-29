@@ -199,6 +199,15 @@ test("hand edits are passed into the prompt stage", async () => {
   assert.match(mock.requests.at(-1).body.messages[0].content, /hand-tuned[\s\S]*Fresh daily/);
 });
 
+test("Overall feel picks and the note reach the prompt stage without a rebuild", async () => {
+  await post("prompt", { brief, reading: { id: "a", title: "Q", spec: {} }, adjust: { tweaks: ["Mood: Bolder", "Light: Darker"], note: "add a menu section" } });
+  const msg = mock.requests.at(-1).body.messages[0].content;
+  assert.match(msg, /Overall feel: Mood: Bolder, Light: Darker/);
+  assert.match(msg, /add a menu section/);
+  await post("prompt", { brief, reading: { id: "a", title: "Q", spec: {} }, adjust: { tweaks: [], note: "" } });
+  assert.doesNotMatch(mock.requests.at(-1).body.messages[0].content, /they asked for these changes/);
+});
+
 test("photos rejects an empty request without searching", async () => {
   const { status } = await post("photos", { queries: [] });
   assert.equal(status, 400);
