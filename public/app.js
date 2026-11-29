@@ -1083,15 +1083,18 @@ function adjustments() {
   return { tweaks: [...S.tweaks].map(([k, v]) => `${k}: ${v}`), note: $("#note")?.value.trim() || "" };
 }
 
+// The prompts are written from the design as saved, so a new save (a recolor,
+// an edit) means new prompts, even when the spec and edit list look the same.
+const promptDesign = () => (S.saved?.html || S.html[S.chosen?.id] || "").slice(0, 150000);
+
 function promptKey() {
-  return JSON.stringify([S.chosen?.spec, S.saved?.edits || [], adjustments()]);
+  return JSON.stringify([S.chosen?.spec, S.saved?.edits || [], adjustments(), promptDesign()]);
 }
 
 function prefetchPrompts() {
   const key = promptKey();
   if (S.job?.key === key) return S.job.promise;
-  const design = (S.saved?.html || S.html[S.chosen?.id] || "").slice(0, 150000);
-  const promise = post("/api/prompt", { brief: S.brief, reading: S.chosen, edits: S.saved?.edits || [], adjust: adjustments(), images: imageRecords(), design });
+  const promise = post("/api/prompt", { brief: S.brief, reading: S.chosen, edits: S.saved?.edits || [], adjust: adjustments(), images: imageRecords(), design: promptDesign() });
   promise.catch(() => {});
   S.job = { key, promise };
   return promise;
