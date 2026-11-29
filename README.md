@@ -56,7 +56,9 @@ Optional settings in `.env`:
 | `PARALLUME_MODEL` | `claude-opus-5-5` | The model every stage uses. |
 | `PARALLUME_EFFORT` | `low` | Thinking effort for understanding and refining (prompt writing uses `medium`). Raise it for richer specs at the cost of speed. |
 | `PARALLUME_PREVIEW_EFFORT` | `low` | Effort for previews. The spec already holds the design thinking, so this keeps previews fast. |
-| `PEXELS_API_KEY` | none | Optional free key from pexels.com/api for high-quality stock photos in previews. Without it, photos come from Openverse (no key needed). |
+| `UNSPLASH_ACCESS_KEY` | none | Optional free Access Key from unsplash.com/developers for high-quality stock photos in previews. |
+| `PIXABAY_API_KEY` | none | Optional free key from pixabay.com/api/docs, also a fallback when Unsplash hits its rate limit. |
+| `PEXELS_API_KEY` | none | Optional key from pexels.com/api. Photo providers are tried Pexels, Unsplash, Pixabay; with none set, photos come from Openverse (no key needed). |
 | `PORT` | `4800` | The local port the server listens on. |
 
 ## Tests
