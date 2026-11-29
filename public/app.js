@@ -49,9 +49,13 @@ async function post(path, body) {
   return data;
 }
 
+// Grow the ask box to fit its text. The scrollbar only appears when the text
+// runs past the max height; re-measured on resize and once the fonts load.
 function autosize() {
   input.style.height = "auto";
-  input.style.height = input.scrollHeight + "px";
+  const h = input.scrollHeight + 2;
+  input.style.height = h + "px";
+  input.style.overflowY = h > parseFloat(getComputedStyle(input).maxHeight) ? "auto" : "hidden";
 }
 
 const PLACEHOLDERS = [
@@ -72,7 +76,7 @@ const TRANSLATIONS = [
 
 let phI = 0, trI = 0;
 function rotate() {
-  if (!input.value && document.activeElement !== input) input.placeholder = PLACEHOLDERS[phI++ % PLACEHOLDERS.length];
+  if (!input.value && document.activeElement !== input) { input.placeholder = PLACEHOLDERS[phI++ % PLACEHOLDERS.length]; autosize(); }
   const tr = $(".translate");
   if (!tr || ask.hidden) return;
   tr.classList.add("out");
@@ -1255,6 +1259,8 @@ function start(text) {
 
 $("#askForm").onsubmit = (e) => { e.preventDefault(); start(input.value); };
 input.addEventListener("input", autosize);
+window.addEventListener("resize", autosize);
+document.fonts?.ready.then(autosize);
 input.addEventListener("keydown", (e) => {
   if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); start(input.value); }
 });

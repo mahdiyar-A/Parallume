@@ -52,7 +52,7 @@ main { padding: 0 clamp(20px, 4vw, 56px) 96px; }
 .ask { display: flex; align-items: flex-end; gap: 20px; border-bottom: 1.5px solid var(--ink); padding-bottom: 14px; max-width: 980px; }
 .ask textarea {
   flex: 1; resize: none; border: 0; background: transparent; outline: none; color: var(--ink);
-  font: 400 clamp(22px, 2.6vw, 34px)/1.25 var(--serif); padding: 0; max-height: 40vh; overflow-y: auto;
+  font: 400 clamp(22px, 2.6vw, 34px)/1.25 var(--serif); padding: 0; max-height: 40vh; overflow-y: hidden;
 }
 .ask textarea::placeholder { color: #A39A8E; font-style: italic; }
 .go {
