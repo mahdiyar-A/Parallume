@@ -1,6 +1,6 @@
 // Parallume front end: ask → three readings (live previews) → shape one → prompts.
 
-import { EditableDoc, EDITOR_SCRIPT, describeEl, kindOf, AI_CHIPS } from "./editor.js?v=10";
+import { EditableDoc, EDITOR_SCRIPT, describeEl, kindOf, AI_CHIPS, withGuard } from "./editor.js?v=12";
 
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
@@ -123,7 +123,7 @@ function paint(frame, html) {
   };
   // Thumbnails don't scroll, so hide the preview's own scrollbar.
   const noBar = "<style>html{scrollbar-width:none}html::-webkit-scrollbar{display:none}</style>";
-  back.srcdoc = /<head[^>]*>/i.test(html) ? html.replace(/<head[^>]*>/i, (m) => m + noBar) : noBar + html;
+  back.srcdoc = withGuard(html, noBar);
 }
 
 // ----- real photos: <img data-photo="query"> gets a stock photo URL -----
@@ -264,7 +264,7 @@ function openLightbox(html) {
   box.style.width = c.w * s + "px";
   box.style.height = h * s + "px";
   box.innerHTML = `<iframe sandbox="allow-scripts" title="Full preview" style="width:${c.w}px;height:${h}px;transform:scale(${s})"></iframe>`;
-  $("iframe", box).srcdoc = html;
+  $("iframe", box).srcdoc = withGuard(html);
   lb.hidden = false;
 }
 $("#lightbox").addEventListener("click", (e) => {

@@ -3,6 +3,14 @@
 // source of truth is a parsed copy of the HTML here; every element gets a
 // data-pl id so a click inside the preview maps back to the source.
 
+// Goes into every preview frame (never into stored HTML). A photo that has no
+// source or fails to load becomes transparent, so the design's own background
+// shows instead of a broken-image icon and alt text.
+export const PHOTO_GUARD = `<style data-pl-ed>img[data-photo]{color:transparent}</style><script data-pl-ed>(function(){var blank="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7",seen=new WeakSet();function fix(i){i.alt="";i.src=blank}function watch(i){if(seen.has(i))return;seen.add(i);if(!i.getAttribute("src"))return fix(i);i.addEventListener("error",function(){fix(i)},{once:true});if(i.complete&&!i.naturalWidth)fix(i)}function scan(){document.querySelectorAll("img[data-photo]").forEach(watch)}document.addEventListener("DOMContentLoaded",scan);addEventListener("load",scan)})()</script>`;
+
+// Put the guard first in <head> (or at the top when there is none).
+export const withGuard = (html, extra = "") => (/<head[^>]*>/i.test(html) ? html.replace(/<head[^>]*>/i, (m) => m + extra + PHOTO_GUARD) : extra + PHOTO_GUARD + html);
+
 export const EDITOR_SCRIPT = `<script data-pl-ed>(function(){
 var on=true,hov=null,sel=null;
 var st=document.createElement('style');st.setAttribute('data-pl-ed','');
