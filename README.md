@@ -22,7 +22,7 @@
 
 You can picture the design. Getting an AI tool to build it is the hard part.
 
-AI builders will make anything you ask for, but they only hear what you can put into words. So "modern, clean, a little bold" turns into the same template everyone gets. Then the wrestling starts:
+AI builders will make anything you ask for, but they only hear what you can put into words. So "modern, clean, a little bold" turns into the same template everyone gets. Then the back-and-forth starts:
 
 - *No, warmer colors.*
 - *Not that font.*
