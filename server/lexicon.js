@@ -6,14 +6,14 @@
 export const MEDIA = {
   website: {
     label: "Website",
-    targets: ["claude", "chatgpt", "v0", "lovable"],
+    targets: ["claude", "chatgpt", "gemini", "v0", "lovable"],
     canvas: "Responsive web page. Preview at 1280px wide desktop.",
     conventions:
       "Navigation, a hero that states the offer in one line, 2-4 content sections, one primary call to action, footer. Mobile-first breakpoints. Real copy, never lorem ipsum.",
   },
   app: {
     label: "App screen",
-    targets: ["claude", "v0", "lovable", "figma"],
+    targets: ["claude", "gemini", "v0", "lovable", "figma"],
     canvas: "Mobile app screen at 390x844 (iPhone 15) unless the user means desktop software or a dashboard (1440x900).",
     conventions:
       "Status bar, clear screen title, thumb-reachable primary action, 44px minimum tap targets, tab bar or navigation pattern that fits the platform, empty/loading states named.",
@@ -38,6 +38,7 @@ export const MEDIA = {
 export const TARGETS = {
   claude: { label: "Claude", kind: "code", style: "Structured spec with headed sections and exact values (hex colors, font names, px sizes, ms timings). Ask for a single self-contained file or React component. Claude follows explicit constraints and 'avoid' lists closely." },
   chatgpt: { label: "ChatGPT", kind: "code", style: "Clear numbered requirements with exact values. Ask for complete runnable code in one file. Restate the most important constraint at the end." },
+  gemini: { label: "Gemini", kind: "code", style: "Written for Gemini in Canvas or Google AI Studio's Build mode. Open with one line on what to build and for whom, then the visual direction with exact values (hex colors, Google Font names, px sizes, ms timings), then the page section by section. Ask for a single self-contained HTML file with inline CSS and JS that previews immediately, no build step. Gemini drifts toward generic Material styling: say plainly which defaults to avoid, and restate the signature idea at the end." },
   v0: { label: "v0", kind: "code", style: "Describe the page section by section in plain imperative sentences. v0 defaults to shadcn/ui and Tailwind: name Tailwind-friendly values and say explicitly when to break the shadcn look." },
   lovable: { label: "Lovable", kind: "code", style: "Product-first: one line on what the app is and who it is for, then pages, then the visual direction with exact values. Short paragraphs, no code." },
   figma: { label: "Figma Make", kind: "code", style: "Describe frames, auto-layout, components and variants, plus exact tokens (colors, type styles, spacing scale)." },
