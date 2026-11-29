@@ -1090,7 +1090,8 @@ function promptKey() {
 function prefetchPrompts() {
   const key = promptKey();
   if (S.job?.key === key) return S.job.promise;
-  const promise = post("/api/prompt", { brief: S.brief, reading: S.chosen, edits: S.saved?.edits || [], adjust: adjustments(), images: imageRecords() });
+  const design = (S.saved?.html || S.html[S.chosen?.id] || "").slice(0, 150000);
+  const promise = post("/api/prompt", { brief: S.brief, reading: S.chosen, edits: S.saved?.edits || [], adjust: adjustments(), images: imageRecords(), design });
   promise.catch(() => {});
   S.job = { key, promise };
   return promise;

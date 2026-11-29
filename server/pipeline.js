@@ -380,6 +380,30 @@ function imagery(body) {
   return list.length ? `Photos in the design, with exactly where each came from. Keep them: name each one's subject and treatment in every prompt, give code targets the source line so they can reuse the exact image, and describe the same imagery in image prompts:\n${list.join("\n")}\n\n` : "";
 }
 
+// Image tools read pixel sizes loosely, guess fonts from names, and turn "faint"
+// into "heavy". These rules keep their output close to the built design.
+const IMAGE_FIDELITY = `Image prompts describe this same composition:
+- Give every piece of visible text word for word in quotes, including small lines like captions and sub-labels (Midjourney's own text limit still applies).
+- Give sizes as a share of the canvas as well as px, e.g. "the headline fills the top-left half, each line about a quarter of the canvas height". Keep the real proportions: a giant headline stays giant.
+- Describe each font's look next to its name, e.g. "Archivo Expanded, an extra-wide geometric sans".
+- Keep every effect at its real strength. A faint texture, frost or glow is called faint and stays faint. Never make it louder than the design.
+- Do not add backings, frames, borders, rules or badges the design does not have.`;
+
+// The design they approved, as built. Prompts describe this, not a fresh take on
+// the spec, so another tool rebuilds the same thing: same words, same parts.
+function built(body, image) {
+  const html = String(body.design || "")
+    .replace(/\sdata-pl="[^"]*"/g, "")
+    .replace(/data:[a-z]+\/[a-z0-9.+-]+;base64,[A-Za-z0-9+/=]+/gi, "data:…")
+    .replace(/\sd="([^"]{160})[^"]*"/g, ' d="$1…"')
+    .replace(/<!--[\s\S]*?-->/g, "")
+    .replace(/[ \t]+/g, " ")
+    .replace(/\n\s*\n+/g, "\n")
+    .trim();
+  if (html.length < 200) return "";
+  return `The exact design they approved, as built:\n"""\n${clip(html, 40000)}\n"""\nEvery prompt must reproduce this design, not a new one. Use its copy word for word, the same sections and elements in the same order, and its real sizes, positions, colors, fonts, photos and motion (read them from the CSS and script). Do not invent copy, sections or effects it does not have. Where the direction's notes and this design disagree, the design wins. ${image ? IMAGE_FIDELITY : ""}\n\n`;
+}
+
 function edits(body) {
   const list = (body.edits || []).slice(0, 40).map((e) => "- " + clip(e, 300));
   return list.length ? `They hand-tuned the design afterwards. Treat these as final and reflect them in every prompt:\n${list.join("\n")}\n\n` : "";
@@ -435,7 +459,7 @@ ${describe(brief)}
 Chosen direction "${clip(reading.title, 80)}":
 ${JSON.stringify(reading.spec)}
 
-${edits(body)}${adjust(body)}${imagery(body)}Targets, in this order: ${targets.map((t) => `${t} (${TARGETS[t].label})`).join(", ")}.
+${built(body, targets.some((t) => TARGETS[t].kind === "image"))}${edits(body)}${adjust(body)}${imagery(body)}Targets, in this order: ${targets.map((t) => `${t} (${TARGETS[t].label})`).join(", ")}.
 
 For each target write one prompt in that tool's preferred style (see "How each target AI wants to be prompted"). Each prompt stands on its own and covers: what it is and who it is for; the medium and exact size (${c.w}x${c.h}px${brief.format?.name ? `, ${brief.format.name}` : ""}); the layout or composition from top to bottom; exact palette hex values with roles; exact font families with sizes and weights; the signature idea; real copy to use; and a final line naming what to avoid.
 - Code targets also get: sections and components, motion with parameters, responsive behavior, accessibility (contrast, focus states, reduced motion) and single-file output.
