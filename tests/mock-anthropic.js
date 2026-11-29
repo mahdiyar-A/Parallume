@@ -28,6 +28,7 @@ export const FIXTURES = {
     },
     avoid: ["purple gradients"],
   },
+  edit: { html: "<h1 class=\"hero\">Fresh bread daily</h1>", summary: "Headline rewritten" },
   preview: "```html\n<!doctype html><html><head><style>body{background:#F5EFE3}</style></head><body><h1>Crumb</h1></body></html>\n```",
 };
 

@@ -117,6 +117,7 @@ const UNDERSTAND = obj({
 });
 
 const REFINE = obj({ reading: READING, changed: arr(str) });
+const EDIT = obj({ html: str, summary: str });
 
 const PROMPT = obj({
   prompts: arr(obj({ target: { type: "string", enum: Object.keys(TARGETS) }, prompt: str })),
@@ -166,7 +167,48 @@ function cleanReading(r, id) {
 
 // ---------- stages ----------
 
-export async function understand(body) {
+// Watches the JSON as it streams and hands over the brief and each reading the
+// moment it is complete, so previews can start before the whole answer is in.
+export function readingScanner(onBrief, onReading) {
+  let buf = "", pos = 0, depth = 0, inStr = false, esc = false, obj = -1, started = false, done = false;
+  return (chunk) => {
+    buf += chunk;
+    if (done) return;
+    if (!started) {
+      const m = /"readings"\s*:\s*\[/.exec(buf);
+      if (!m) return;
+      started = true;
+      pos = m.index + m[0].length;
+      try { onBrief(JSON.parse(buf.slice(0, m.index).replace(/,\s*$/, "") + "}")); } catch { /* brief arrives with the final result */ }
+    }
+    for (; pos < buf.length; pos++) {
+      const ch = buf[pos];
+      if (inStr) {
+        if (esc) esc = false;
+        else if (ch === "\\") esc = true;
+        else if (ch === '"') inStr = false;
+        continue;
+      }
+      if (ch === '"') inStr = true;
+      else if (ch === "{") { if (depth++ === 0) obj = pos; }
+      else if (ch === "}") {
+        if (--depth === 0 && obj >= 0) {
+          try { onReading(JSON.parse(buf.slice(obj, pos + 1))); } catch { /* skip */ }
+          obj = -1;
+        }
+      } else if (ch === "]" && depth === 0) { done = true; return; }
+    }
+  };
+}
+
+function finishBrief(b, text) {
+  b.mediumOptions = (b.mediumOptions || []).filter((m) => m !== b.medium);
+  b.text = text;
+  b.canvas = canvasFor(b);
+  return b;
+}
+
+export async function understand(body, onEvent) {
   const text = clip(body.text, 2000).trim();
   if (!text) throw new UserError("Tell me what you want to make.");
   const lines = ["STAGE: understand", `The person wrote: """${text}"""`];
@@ -204,13 +246,16 @@ Do this:
    - spec.signature: the one idea people would remember, something a template site would never do (an unexpected interaction, a typographic stunt, a material or metaphor taken from the subject). Make at least one of the three a wildcard that goes further than they asked while still fitting.
 6. question: the single question whose answer would most change the design, with 3-4 answer chips of 1-4 words. Use text "" and chips [] if they were specific enough.`);
 
-  const out = await run({ content: lines.join("\n"), schema: UNDERSTAND, effort: process.env.PARALLUME_EFFORT || "low", maxTokens: 20000 });
   const ids = ["a", "b", "c"];
+  let sent = 0;
+  const onText = onEvent && readingScanner(
+    (brief) => onEvent({ t: "brief", brief: finishBrief(brief, text) }),
+    (r) => { if (sent < 3) onEvent({ t: "reading", reading: cleanReading(r, ids[sent++]) }); }
+  );
+  const out = await run({ content: lines.join("\n"), schema: UNDERSTAND, effort: process.env.PARALLUME_EFFORT || "low", maxTokens: 20000, onText });
   out.readings = (out.readings || []).slice(0, 3).map((r, i) => cleanReading(r, ids[i]));
   if (out.readings.length === 0) throw new UserError("No directions came back. Try again.", 502);
-  out.mediumOptions = (out.mediumOptions || []).filter((m) => m !== out.medium);
-  out.text = text;
-  out.canvas = canvasFor(out);
+  finishBrief(out, text);
   return out;
 }
 
@@ -280,6 +325,38 @@ Rules:
   return run({ content, effort: process.env.PARALLUME_PREVIEW_EFFORT || "low", maxTokens: 24000, onText });
 }
 
+function edits(body) {
+  const list = (body.edits || []).slice(0, 40).map((e) => "- " + clip(e, 300));
+  return list.length ? `They hand-tuned the design afterwards. Treat these as final and reflect them in every prompt:\n${list.join("\n")}\n\n` : "";
+}
+
+// Rework one element of the live preview from a plain instruction.
+export async function edit(body) {
+  const { brief, reading, snippet, css, instruction } = body;
+  if (!brief || !reading || !snippet || !instruction) throw new UserError("Pick something on the design and say what to change.");
+  const content = `STAGE: edit
+The person clicked one element of the live design preview and wants it changed.
+
+${describe(brief)}
+
+Direction "${clip(reading.title, 80)}":
+${JSON.stringify(reading.spec)}
+
+The page's CSS, for reference (reuse its classes and custom properties):
+${clip(css, 9000)}
+
+The element they clicked:
+${clip(snippet, 8000)}
+
+Their instruction: """${clip(instruction, 600)}"""
+
+Return "html": the replacement for that element only, as one root element. Keep the same root tag and its attributes unless the change needs otherwise. Stay inside this direction's palette, fonts and motion language. If new styles are needed, put them in a <style> tag inside the element. No external images or scripts, no emoji, no markdown.
+Return "summary": one short phrase describing the change (for example "Headline set in italic at a larger size").`;
+  const out = await run({ content, schema: EDIT, effort: "low", maxTokens: 8000 });
+  if (!/^\s*<[a-z]/i.test(out.html)) throw new UserError("That change didn't come back as markup. Try saying it differently.", 502);
+  return out;
+}
+
 export async function prompt(body) {
   const { brief, reading } = body;
   if (!brief || !reading) throw new UserError("Pick a direction first.");
@@ -293,7 +370,7 @@ ${describe(brief)}
 Chosen direction "${clip(reading.title, 80)}":
 ${JSON.stringify(reading.spec)}
 
-Targets, in this order: ${targets.map((t) => `${t} (${TARGETS[t].label})`).join(", ")}.
+${edits(body)}Targets, in this order: ${targets.map((t) => `${t} (${TARGETS[t].label})`).join(", ")}.
 
 For each target write one prompt in that tool's preferred style (see "How each target AI wants to be prompted"). Each prompt stands on its own and covers: what it is and who it is for; the medium and exact size (${c.w}x${c.h}px${brief.format?.name ? `, ${brief.format.name}` : ""}); the layout or composition from top to bottom; exact palette hex values with roles; exact font families with sizes and weights; the signature idea; real copy to use; and a final line naming what to avoid.
 - Code targets also get: sections and components, motion with parameters, responsive behavior, accessibility (contrast, focus states, reduced motion) and single-file output.

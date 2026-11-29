@@ -1,5 +1,5 @@
 // HTTP handlers shared by the local server and the Vercel functions in api/.
-import { understand, refine, preview, prompt, describeError, model, UserError } from "./pipeline.js";
+import { understand, refine, preview, prompt, edit, describeError, model, UserError } from "./pipeline.js";
 
 const MAX_BODY = 256 * 1024;
 
@@ -25,7 +25,7 @@ function sendJSON(res, status, data) {
   res.end(JSON.stringify(data));
 }
 
-const JSON_STAGES = { understand, refine, prompt };
+const JSON_STAGES = { understand, refine, prompt, edit };
 
 export async function handle(name, req, res) {
   if (name === "health") {
@@ -39,6 +39,20 @@ export async function handle(name, req, res) {
   } catch (err) {
     const e = describeError(err);
     return sendJSON(res, e.status, { error: e.message });
+  }
+
+  if (name === "understand" && body.stream) {
+    // Streams {t:"brief"}, {t:"reading"} x3, then {t:"done", result}.
+    res.writeHead(200, { "content-type": "application/x-ndjson; charset=utf-8", "cache-control": "no-store", "x-accel-buffering": "no" });
+    let closed = false;
+    res.on("close", () => (closed = true));
+    const send = (ev) => !closed && res.write(JSON.stringify(ev) + "\n");
+    try {
+      send({ t: "done", result: await understand(body, send) });
+    } catch (err) {
+      send({ t: "error", message: describeError(err).message });
+    }
+    return res.end();
   }
 
   if (JSON_STAGES[name]) {

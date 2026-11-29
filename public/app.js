@@ -1,5 +1,7 @@
 // Parallume front end: ask → three readings (live previews) → shape one → prompts.
 
+import { EditableDoc, EDITOR_SCRIPT, describeEl, kindOf, AI_CHIPS } from "./editor.js?v=6";
+
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -13,7 +15,14 @@ const S = {
   html: {},          // reading id -> finished preview HTML
   chosen: null,      // reading being shaped
   original: null,    // palette before hand edits
-  tweaks: new Set(),
+  tweaks: new Map(), // overall-feel choices
+  edits: [],         // hand edits, in plain words, for the prompts
+  undo: [],
+  ed: null,          // EditableDoc for the chosen design
+  frame: null,       // the large preview frame
+  pop: null,
+  textEdit: null,
+  job: null,         // background prompt request
   busy: false,
 };
 
@@ -207,6 +216,23 @@ addEventListener("keydown", (e) => e.key === "Escape" && $("#lightbox").click())
 
 const STATUS = ["Reading between the lines", "Working out what you're making", "Finding three ways to read it", "Choosing palettes and type", "Writing the specs"];
 
+async function* ndjson(res) {
+  const reader = res.body.getReader();
+  const dec = new TextDecoder();
+  let buf = "";
+  for (;;) {
+    const { value, done } = await reader.read();
+    if (done) break;
+    buf += dec.decode(value, { stream: true });
+    let nl;
+    while ((nl = buf.indexOf("\n")) >= 0) {
+      const line = buf.slice(0, nl);
+      buf = buf.slice(nl + 1);
+      if (line.trim()) yield JSON.parse(line);
+    }
+  }
+}
+
 async function understand(extra = {}) {
   if (S.busy) return;
   S.busy = true;
@@ -217,19 +243,47 @@ async function understand(extra = {}) {
   $("#heard").innerHTML = "";
   for (const f of $$(".frame", stage)) f._ctl?.abort();
   S.html = {};
+  S.readings = [];
   const ratio = S.brief?.canvas ? `--w:${S.brief.canvas.w};--h:${S.brief.canvas.h}` : "--w:1280;--h:800";
   stage.innerHTML = `<p class="status" id="status">${STATUS[0]}</p>
-    <div class="readings">${[1, 2, 3].map(() => `<div class="card ghost-card"><div class="frame" style="${ratio}"><div class="shimmer"></div></div><div><div class="bar t"></div><div class="bar"></div><div class="bar s"></div></div></div>`).join("")}</div>`;
+    <div class="readings">${[0, 1, 2].map(() => ghostCard(ratio)).join("")}</div>`;
   let i = 0;
   const st = setInterval(() => ($("#status") ? ($("#status").textContent = STATUS[++i % STATUS.length]) : clearInterval(st)), 2600);
   scrollTo({ top: 0, behavior: "smooth" });
+
+  let shell = false;
+  const queue = [];
+  const openShell = () => {
+    if (shell) return;
+    shell = true;
+    renderHeard();
+    renderShell();
+  };
   try {
-    const out = await post("/api/understand", { text: S.text, medium: S.medium, answers: S.answers, ...extra });
-    if (work.hidden) return; // they went back to edit while we were thinking
-    const { readings, ...brief } = out;
-    S.brief = brief;
-    S.readings = readings;
-    showReadings();
+    const res = await fetch("/api/understand", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ text: S.text, medium: S.medium, answers: S.answers, stream: true, ...extra }),
+    });
+    if (!res.ok || !res.body) throw new Error((await res.json().catch(() => ({}))).error || "Something went wrong.");
+    for await (const ev of ndjson(res)) {
+      if (work.hidden) return; // they went back to edit while we were thinking
+      if (ev.t === "brief") {
+        S.brief = ev.brief;
+        openShell();
+        queue.splice(0).forEach(addReading);
+      } else if (ev.t === "reading") {
+        shell ? addReading(ev.reading) : queue.push(ev.reading);
+      } else if (ev.t === "done") {
+        const { readings, ...brief } = ev.result;
+        S.brief = brief;
+        openShell();
+        renderHeard();
+        queue.splice(0).forEach(addReading);
+        for (const r of readings) if (!S.readings.some((x) => x.id === r.id)) addReading(r);
+        renderQuestion();
+      } else if (ev.t === "error") throw new Error(ev.message);
+    }
   } catch (err) {
     stage.innerHTML = `<p class="status" style="color:var(--red)">${esc(err.message)}</p><button class="ghost" type="button" id="retry">Try again</button>`;
     $("#retry").onclick = () => understand(extra);
@@ -241,6 +295,10 @@ async function understand(extra = {}) {
 }
 
 const MEDIUM_LABEL = { website: "Website", app: "App screen", poster: "Poster", social: "Social graphic" };
+
+function ghostCard(ratio) {
+  return `<div class="card ghost-card"><div class="frame" style="${ratio}"><div class="shimmer"></div></div><div><div class="bar t"></div><div class="bar"></div><div class="bar s"></div></div></div>`;
+}
 
 function renderHeard() {
   const b = S.brief;
@@ -254,69 +312,116 @@ function renderHeard() {
   $$("[data-medium]").forEach((el) => (el.onclick = () => { S.medium = el.dataset.medium; understand(); }));
 }
 
-function showReadings() {
-  renderHeard();
-  const b = S.brief;
-  const q = b.question?.text && b.question.chips?.length
-    ? `<div class="ask-q"><span class="q">${esc(b.question.text)}</span>${b.question.chips.map((c) => `<button class="chip" type="button" data-answer="${esc(c)}">${esc(c)}</button>`).join("")}</div>`
-    : "";
-  const tall = b.canvas.h > b.canvas.w;
-  stage.innerHTML = `${q}
-    <div class="readings${tall ? " tall" : ""}">${S.readings.map((r, i) => `
-      <article class="card" data-id="${r.id}">
-        ${frameHTML()}
-        <div>
-          <span class="num">0${i + 1}</span>
-          <h3>${esc(r.title)}</h3>
-          <p>${esc(r.plain)}</p>
-          <p class="why">${esc(r.whyFits)}</p>
-          <div class="meta-row">
-            <span class="dots">${r.spec.palette.map((c) => `<i style="background:${c.hex}" title="${esc(c.name)} ${c.hex}"></i>`).join("")}</span>
-            <span class="fonts">${esc(r.spec.typography.display)} / ${esc(r.spec.typography.body)}</span>
-          </div>
-        </div>
-        <button class="pick" type="button">This one <span aria-hidden="true">→</span></button>
-      </article>`).join("")}
-    </div>
+function renderShell() {
+  const c = S.brief.canvas;
+  const ratio = `--w:${c.w};--h:${c.h}`;
+  stage.innerHTML = `<div id="qslot"></div>
+    <div class="readings${c.h > c.w ? " tall" : ""}">${[0, 1, 2].map(() => ghostCard(ratio)).join("")}</div>
     <form class="none" id="noneForm">
       <input id="noneInput" maxlength="600" placeholder="None of these? Say what's off…">
       <button class="link" type="submit">Show me others</button>
     </form>`;
+  $("#noneForm").onsubmit = (e) => {
+    e.preventDefault();
+    if (S.busy) return;
+    understand({ rejected: { titles: S.readings.map((r) => r.title), feedback: $("#noneInput").value.trim() } });
+  };
+}
 
-  $$("[data-answer]").forEach((el) => (el.onclick = () => {
+function renderQuestion() {
+  const b = S.brief, slot = $("#qslot");
+  if (!slot || !b.question?.text || !b.question.chips?.length) return;
+  slot.innerHTML = `<div class="ask-q"><span class="q">${esc(b.question.text)}</span>${b.question.chips.map((c) => `<button class="chip" type="button" data-answer="${esc(c)}">${esc(c)}</button>`).join("")}</div>`;
+  $$("[data-answer]", slot).forEach((el) => (el.onclick = () => {
     S.answers.push({ q: b.question.text, a: el.dataset.answer });
     understand();
   }));
-  $("#noneForm").onsubmit = (e) => {
-    e.preventDefault();
-    understand({ rejected: { titles: S.readings.map((r) => r.title), feedback: $("#noneInput").value.trim() } });
-  };
-  for (const card of $$(".card", stage)) {
-    const r = S.readings.find((x) => x.id === card.dataset.id);
-    const frame = $(".frame", card);
-    frame.onclick = () => openLightbox(S.html[r.id]);
-    $(".pick", card).onclick = () => choose(r);
-    streamPreview(r, frame);
-  }
+}
+
+function cardHTML(r, i) {
+  return `<article class="card" data-id="${r.id}">
+    ${frameHTML()}
+    <div>
+      <span class="num">0${i + 1}</span>
+      <h3>${esc(r.title)}</h3>
+      <p>${esc(r.plain)}</p>
+      <p class="why">${esc(r.whyFits)}</p>
+      <div class="meta-row">
+        <span class="dots">${r.spec.palette.map((c) => `<i style="background:${c.hex}" title="${esc(c.name)} ${c.hex}"></i>`).join("")}</span>
+        <span class="fonts">${esc(r.spec.typography.display)} / ${esc(r.spec.typography.body)}</span>
+      </div>
+    </div>
+    <button class="pick" type="button">This one <span aria-hidden="true">→</span></button>
+  </article>`;
+}
+
+function addReading(r) {
+  if (S.readings.some((x) => x.id === r.id)) return;
+  S.readings.push(r);
+  const i = S.readings.length - 1;
+  const ghost = $$(".readings > .card", stage)[i];
+  if (!ghost) return;
+  ghost.outerHTML = cardHTML(r, i);
+  wireCard($$(".readings > .card", stage)[i], r);
+}
+
+function wireCard(card, r) {
+  const frame = $(".frame", card);
+  frame.onclick = () => openLightbox(S.html[r.id]);
+  $(".pick", card).onclick = () => choose(r);
+  if (S.html[r.id]) {
+    sizer.observe(frame);
+    paint(frame, S.html[r.id]);
+    frame.classList.add("done");
+  } else streamPreview(r, frame);
+}
+
+function showReadings() {
+  closePop();
+  renderHeard();
+  renderShell();
+  renderQuestion();
+  const list = S.readings.splice(0);
+  list.forEach(addReading);
 }
 
 // ---------- shaping one direction ----------
 
-const TWEAKS = ["Bolder", "Calmer", "Darker", "Lighter", "Warmer", "Cooler", "More playful", "More premium", "More motion", "Stiller"];
+const CHOICES = [
+  ["Mood", "Calmer", "Bolder"],
+  ["Light", "Lighter", "Darker"],
+  ["Spacing", "Airier", "Tighter"],
+  ["Shapes", "Sharper", "Rounder"],
+  ["Motion", "Stiller", "Livelier"],
+  ["Tone", "More serious", "More playful"],
+];
 
 function choose(r) {
   S.chosen = structuredClone(r);
   S.original = r.spec.palette.map((c) => c.hex.toLowerCase());
-  S.tweaks = new Set();
+  S.tweaks = new Map();
+  S.edits = [];
+  S.undo = [];
+  S.ed = null;
   showFocus();
 }
 
 function showFocus(changed = []) {
+  closePop();
   const r = S.chosen, b = S.brief, sp = r.spec;
   const kind = b.medium === "app" && b.canvas.w < 1000 ? "app" : b.canvas.h > b.canvas.w ? "portrait" : "";
   stage.innerHTML = `
     <div class="focus${kind ? " narrow" : ""}">
-      <div class="viewer ${kind}">${frameHTML()}<button class="expand" type="button">Full size</button></div>
+      <div class="viewer ${kind}">
+        <div class="vbar">
+          <div class="seg" role="group" aria-label="Preview mode"><button type="button" data-mode="edit" class="on">Edit</button><button type="button" data-mode="play">Play</button></div>
+          <span class="hint" id="hint">Click anything on the design to change it</span>
+          <button class="link" type="button" id="undo" hidden>Undo</button>
+          <button class="link" type="button" id="full">Full size</button>
+        </div>
+        ${frameHTML()}
+        <ul class="edits" id="editList"></ul>
+      </div>
       <div class="panel">
         <button class="link" type="button" id="back">← All three</button>
         <h2>${esc(r.title)}</h2>
@@ -330,26 +435,35 @@ function showFocus(changed = []) {
           <dt>Motion</dt><dd>${esc(sp.motion)}</dd>
           <dt>Signature</dt><dd class="sig">${esc(sp.signature)}</dd>
         </dl>
-        <h4>Palette <span style="text-transform:none;letter-spacing:0">· tap a color to change it</span></h4>
+        <h4>Palette <span class="sub">· tap a color to change it everywhere</span></h4>
         <div class="swatches">${sp.palette.map((c, i) => `
           <div class="sw" data-i="${i}"><label style="background:${c.hex}"><input type="color" value="${c.hex}" aria-label="${esc(c.name)}"></label>
           <span>${esc(c.name)}</span><span class="hex">${c.hex}</span></div>`).join("")}
         </div>
-        <h4>Push it</h4>
-        <div class="tweaks">${TWEAKS.map((t) => `<button class="chip" type="button" data-tweak="${t}">${t}</button>`).join("")}</div>
-        <textarea class="note" id="note" rows="1" maxlength="800" placeholder="Anything else? “bigger headline”, “add a menu section”…"></textarea>
+        <h4>Overall feel <span class="sub">· rebuilds the design</span></h4>
+        <div class="mc">${CHOICES.map(([k, a, z]) => `
+          <div class="mc-row"><span>${k}</span><div class="seg" data-k="${k}">
+            <button type="button" data-v="${a}">${a}</button><button type="button" data-v="" class="on">As is</button><button type="button" data-v="${z}">${z}</button>
+          </div></div>`).join("")}
+        </div>
+        <textarea class="note" id="note" rows="1" maxlength="800" placeholder="Anything else? “add a menu section”, “more photos of food”…"></textarea>
         <div class="actions">
-          <button class="ghost" type="button" id="apply" disabled>Apply changes</button>
+          <button class="ghost" type="button" id="apply" disabled>Rebuild with changes</button>
           <button class="go" type="button" id="write">Write my prompts <span aria-hidden="true">→</span></button>
         </div>
       </div>
     </div>`;
 
   const frame = $(".viewer .frame", stage);
+  S.frame = frame;
   sizer.observe(frame);
-  $(".expand", stage).onclick = () => openLightbox(S.html[r.id]);
-  if (S.html[r.id]) { paint(frame, S.html[r.id]); frame.classList.add("done"); }
-  else streamPreview(r, frame);
+  renderEdits();
+  if (S.html[r.id]) startEditor(S.html[r.id]);
+  else streamPreview(r, frame).then((html) => html && S.frame === frame && startEditor(html));
+
+  $$("[data-mode]", stage).forEach((bt) => (bt.onclick = () => setMode(bt.dataset.mode === "edit")));
+  $("#full").onclick = () => openLightbox(S.html[r.id]);
+  $("#undo").onclick = undo;
 
   const dirty = () => {
     const edited = sp.palette.some((c, i) => c.hex.toLowerCase() !== S.original[i]);
@@ -363,44 +477,252 @@ function showFocus(changed = []) {
       $("label", sw).style.background = inp.value;
       $(".hex", sw).textContent = inp.value;
       sw.classList.toggle("edited", inp.value.toLowerCase() !== S.original[i]);
-      // Instant recolor of the live preview before the model refines it.
-      if (S.html[r.id]) {
-        S.html[r.id] = S.html[r.id].replace(new RegExp(prev.replace("#", "#?"), "gi"), (m) => (m.startsWith("#") ? inp.value : inp.value.slice(1)));
+      // Recolor the live design instantly, everywhere that color is used.
+      if (S.ed) {
+        const html = S.ed.clean().replace(new RegExp(prev.replace("#", "#?"), "gi"), (m) => (m.startsWith("#") ? inp.value : inp.value.slice(1)));
         clearTimeout(frame._recolor);
-        frame._recolor = setTimeout(() => paint(frame, S.html[r.id]), 120);
+        frame._recolor = setTimeout(() => startEditor(html), 150);
       }
       dirty();
     };
   });
-  $$("[data-tweak]", stage).forEach((el) => (el.onclick = () => {
-    const t = el.dataset.tweak;
-    S.tweaks.has(t) ? S.tweaks.delete(t) : S.tweaks.add(t);
-    el.classList.toggle("on", S.tweaks.has(t));
-    dirty();
-  }));
+  $$(".mc .seg", stage).forEach((seg) => {
+    $$("button", seg).forEach((bt) => (bt.onclick = () => {
+      $$("button", seg).forEach((x) => x.classList.toggle("on", x === bt));
+      bt.dataset.v ? S.tweaks.set(seg.dataset.k, bt.dataset.v) : S.tweaks.delete(seg.dataset.k);
+      dirty();
+    }));
+  });
   $("#note").oninput = (e) => { e.target.style.height = "auto"; e.target.style.height = e.target.scrollHeight + "px"; dirty(); };
   $("#back").onclick = () => showReadings();
   $("#apply").onclick = applyChanges;
   $("#write").onclick = writePrompts;
+  prefetchPrompts();
 }
+
+// ----- click-to-edit -----
+
+function startEditor(html) {
+  S.ed = new EditableDoc(html);
+  S.html[S.chosen.id] = S.ed.clean();
+  S.editing = true;
+  rerender();
+}
+
+function rerender() {
+  const frame = S.frame;
+  if (!frame || !S.ed) return;
+  paint(frame, S.ed.render());
+  frame.classList.add("done");
+  const u = $("#undo");
+  if (u) u.hidden = !S.undo.length;
+}
+
+function frameWin() {
+  return S.frame?._front?.contentWindow;
+}
+
+function isPreviewWindow(w) {
+  return !!S.frame && $$("iframe", S.frame).some((f) => f.contentWindow === w);
+}
+
+function setMode(edit) {
+  S.editing = edit;
+  closePop();
+  $$("[data-mode]", stage).forEach((b) => b.classList.toggle("on", (b.dataset.mode === "edit") === edit));
+  $("#hint").textContent = edit ? "Click anything on the design to change it" : "Hover and play with it";
+  frameWin()?.postMessage({ pl: "mode", on: edit }, "*");
+}
+
+function snapshot() {
+  S.undo.push({ html: S.ed.render().replace(EDITOR_SCRIPT, ""), edits: S.edits.length });
+  if (S.undo.length > 30) S.undo.shift();
+}
+
+function undo() {
+  const last = S.undo.pop();
+  if (!last) return;
+  closePop();
+  const keep = S.ed.next;
+  S.ed = new EditableDoc(last.html);
+  S.ed.next = Math.max(S.ed.next, keep);
+  S.edits.length = last.edits;
+  S.html[S.chosen.id] = S.ed.clean();
+  renderEdits();
+  rerender();
+  promptsChanged();
+}
+
+function record(text) {
+  S.edits.push(text);
+  S.html[S.chosen.id] = S.ed.clean();
+  renderEdits();
+  const u = $("#undo");
+  if (u) u.hidden = false;
+  promptsChanged();
+}
+
+function renderEdits() {
+  const ul = $("#editList");
+  if (!ul) return;
+  ul.innerHTML = S.edits.slice(-6).map((e) => `<li>${esc(e)}</li>`).join("");
+}
+
+addEventListener("message", (e) => {
+  const m = e.data || {};
+  if (!m.pl || !isPreviewWindow(e.source)) return;
+  if (m.pl === "ready" && !S.editing) e.source.postMessage({ pl: "mode", on: false }, "*");
+  if (m.pl === "select" && S.editing) openPop(m.info);
+  if (m.pl === "text" && S.textEdit?.id === m.id) {
+    const { before, label } = S.textEdit;
+    S.textEdit = null;
+    if (m.text === before) return;
+    snapshot();
+    S.ed.setHTML(m.id, m.html);
+    record(`${label} text changed from "${before.slice(0, 60)}" to "${m.text.slice(0, 80)}"`);
+  }
+});
+
+function closePop() {
+  $(".pop")?.remove();
+  if (S.pop) frameWin()?.postMessage({ pl: "deselect" }, "*");
+  S.pop = null;
+}
+
+function openPop(info) {
+  $(".pop")?.remove();
+  const sp = S.chosen.spec, kind = kindOf(info), label = describeEl(info);
+  S.pop = { info };
+  const swatches = (op) => sp.palette.map((c) => `<button type="button" class="pc" data-op="${op}" data-v="${c.hex}" title="${esc(c.name)}" style="background:${c.hex}"></button>`).join("");
+  const pop = document.createElement("div");
+  pop.className = "pop";
+  pop.innerHTML = `
+    <div class="pop-h"><b>${label}</b><span>${esc(info.font)} · ${Math.round(info.size)}px</span><button type="button" class="pop-x" aria-label="Close">×</button></div>
+    ${info.hasText ? `<button type="button" class="pop-main" data-op="text">Edit text on the design</button>` : ""}
+    <div class="pop-row"><span>Size</span><button type="button" class="pb" data-op="size" data-v="0.85">Smaller</button><button type="button" class="pb" data-op="size" data-v="1.18">Bigger</button></div>
+    <div class="pop-row"><span>Color</span>${swatches("color")}</div>
+    <div class="pop-row"><span>Fill</span>${swatches("bg")}<button type="button" class="pc none" data-op="bg" data-v="transparent" title="No fill"></button></div>
+    <div class="pop-row"><span>Font</span><button type="button" class="pb" data-op="font" data-v="display">${esc(sp.typography.display)}</button><button type="button" class="pb" data-op="font" data-v="body">${esc(sp.typography.body)}</button></div>
+    <div class="pop-row"><span></span><button type="button" class="pb" data-op="hide">Hide it</button></div>
+    <div class="pop-ai">
+      <div class="pop-chips">${AI_CHIPS[kind].map((c) => `<button type="button" class="chip" data-ai="${esc(c)}">${esc(c)}</button>`).join("")}</div>
+      <form><input maxlength="300" placeholder="Or tell AI what to change here…"><button type="submit" class="pb">Go</button></form>
+    </div>`;
+  document.body.append(pop);
+
+  // Place it next to the element, in page coordinates.
+  const fr = S.frame.getBoundingClientRect();
+  const s = fr.width / Number(getComputedStyle(S.frame).getPropertyValue("--w"));
+  const r = info.rect;
+  const pw = pop.offsetWidth, ph = pop.offsetHeight;
+  let x = fr.left + (r.x + r.w) * s + 14;
+  if (x + pw > innerWidth - 12) x = fr.left + r.x * s - pw - 14;
+  if (x < 12) x = Math.min(innerWidth - pw - 12, Math.max(12, fr.left + r.x * s));
+  let y = fr.top + r.y * s;
+  y = Math.max(12, Math.min(innerHeight - ph - 12, y));
+  pop.style.left = x + scrollX + "px";
+  pop.style.top = y + scrollY + "px";
+
+  const send = (msg) => frameWin()?.postMessage(msg, "*");
+  const style = (css, text) => {
+    snapshot();
+    S.ed.setStyle(info.id, css);
+    send({ pl: "style", id: info.id, css });
+    record(text);
+  };
+  const what = `${label}${info.text ? ` "${info.text.slice(0, 50)}"` : ""}`;
+  pop.querySelector(".pop-x").onclick = closePop;
+  pop.querySelectorAll("[data-op]").forEach((b) => (b.onclick = () => {
+    const v = b.dataset.v;
+    switch (b.dataset.op) {
+      case "text":
+        S.textEdit = { id: info.id, before: info.text, label };
+        send({ pl: "text", id: info.id });
+        pop.remove();
+        S.pop = null;
+        break;
+      case "size": {
+        const px = Math.round(info.size * Number(v));
+        info.size = px;
+        pop.querySelector(".pop-h span").textContent = `${info.font} · ${px}px`;
+        style({ "font-size": px + "px" }, `${what} resized to ${px}px`);
+        break;
+      }
+      case "color": {
+        const c = sp.palette.find((p) => p.hex === v);
+        style({ color: v }, `${what} colored ${c?.name || ""} ${v}`.replace("  ", " "));
+        break;
+      }
+      case "bg": {
+        const c = sp.palette.find((p) => p.hex === v);
+        style({ background: v }, v === "transparent" ? `${what} fill removed` : `${what} filled with ${c?.name || ""} ${v}`.replace("  ", " "));
+        break;
+      }
+      case "font": {
+        const name = v === "display" ? sp.typography.display : sp.typography.body;
+        info.font = name;
+        style({ "font-family": `'${name}', ${v === "display" ? "serif" : "sans-serif"}` }, `${what} set in ${name}`);
+        break;
+      }
+      case "hide":
+        style({ display: "none" }, `${what} removed`);
+        closePop();
+        break;
+    }
+  }));
+  const runAI = async (instruction) => {
+    if (!instruction) return;
+    const form = pop.querySelector("form");
+    pop.classList.add("working");
+    form.querySelector("input").value = instruction;
+    form.querySelector("input").disabled = true;
+    form.querySelector("button").textContent = "Working…";
+    try {
+      const out = await post("/api/edit", { brief: S.brief, reading: S.chosen, snippet: S.ed.snippet(info.id), css: S.ed.css(), instruction });
+      if (!pop.isConnected) return;
+      snapshot();
+      if (!S.ed.replace(info.id, out.html)) throw new Error("Couldn't place that change.");
+      closePop();
+      rerender();
+      record(`${what}: ${out.summary || instruction}`);
+    } catch (err) {
+      toast(err.message, true);
+      if (!pop.isConnected) return;
+      pop.classList.remove("working");
+      form.querySelector("input").disabled = false;
+      form.querySelector("button").textContent = "Go";
+    }
+  };
+  pop.querySelectorAll("[data-ai]").forEach((b) => (b.onclick = () => runAI(b.dataset.ai)));
+  pop.querySelector("form").onsubmit = (e) => { e.preventDefault(); runAI(e.target.querySelector("input").value.trim()); };
+}
+
+document.addEventListener("mousedown", (e) => {
+  if (S.pop && !e.target.closest(".pop") && !e.target.closest(".viewer .frame")) closePop();
+});
+addEventListener("keydown", (e) => e.key === "Escape" && S.pop && closePop());
 
 async function applyChanges() {
   const r = S.chosen;
   const edited = r.spec.palette.some((c, i) => c.hex.toLowerCase() !== S.original[i]);
+  const note = [$("#note").value.trim(), S.edits.length ? `Keep these hand edits: ${S.edits.join("; ")}` : ""].filter(Boolean).join("\n");
   const changes = {
     palette: edited ? r.spec.palette.map((c) => ({ hex: c.hex, role: c.role })) : [],
-    tweaks: [...S.tweaks],
-    note: $("#note").value.trim(),
+    tweaks: [...S.tweaks].map(([k, v]) => `${k}: ${v}`),
+    note,
   };
   const btn = $("#apply");
   btn.disabled = true;
-  btn.textContent = "Reworking…";
+  btn.textContent = "Rebuilding…";
   $("#write").disabled = true;
   try {
     const out = await post("/api/refine", { brief: S.brief, reading: r, changes });
     S.chosen = out.reading;
     S.original = out.reading.spec.palette.map((c) => c.hex.toLowerCase());
-    S.tweaks = new Set();
+    S.tweaks = new Map();
+    S.edits = [];
+    S.undo = [];
+    S.ed = null;
     delete S.html[r.id];
     const i = S.readings.findIndex((x) => x.id === r.id);
     if (i >= 0) S.readings[i] = structuredClone(out.reading);
@@ -408,7 +730,7 @@ async function applyChanges() {
   } catch (err) {
     toast(err.message, true);
     btn.disabled = false;
-    btn.textContent = "Apply changes";
+    btn.textContent = "Rebuild with changes";
     $("#write").disabled = false;
   }
 }
@@ -425,13 +747,38 @@ function loadFont(name) {
   document.head.append(l);
 }
 
+// Prompts are written in the background while the person looks and edits,
+// so "Write my prompts" is usually instant.
+function promptKey() {
+  return JSON.stringify([S.chosen?.spec, S.edits]);
+}
+
+function prefetchPrompts() {
+  const key = promptKey();
+  if (S.job?.key === key) return S.job.promise;
+  const promise = post("/api/prompt", { brief: S.brief, reading: S.chosen, edits: S.edits });
+  promise.catch(() => {});
+  S.job = { key, promise };
+  return promise;
+}
+
+function promptsChanged() {
+  clearTimeout(S.jobTimer);
+  S.jobTimer = setTimeout(() => S.chosen && prefetchPrompts(), 4000);
+}
+
 async function writePrompts() {
+  closePop();
+  clearTimeout(S.jobTimer);
   const btn = $("#write");
   btn.disabled = true;
   btn.innerHTML = "Writing…";
   $("#apply").disabled = true;
   try {
-    const out = await post("/api/prompt", { brief: S.brief, reading: S.chosen });
+    const out = await prefetchPrompts().catch((err) => {
+      S.job = null;
+      throw err;
+    });
     showOutput(out);
   } catch (err) {
     toast(err.message, true);
@@ -446,6 +793,7 @@ function copy(text, what = "Copied") {
 
 function showOutput(out) {
   const r = S.chosen, kit = out.styleKit;
+  S.frame = null;
   kit.fonts.forEach((f) => loadFont(f.name));
   stage.innerHTML = `
     <div class="out">
@@ -471,7 +819,6 @@ function showOutput(out) {
         </div>
       </div>
     </div>`;
-  $$(".kh", stage).forEach((h) => (h.style.cssText = "font:500 11.5px var(--mono);letter-spacing:.1em;text-transform:uppercase;color:var(--muted);margin:30px 0 12px"));
 
   const frame = $(".side .frame", stage);
   sizer.observe(frame);

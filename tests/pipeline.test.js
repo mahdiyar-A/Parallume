@@ -143,3 +143,34 @@ test("health reports readiness and model", async () => {
   const r = await fetch(`${base}/api/health`);
   assert.deepEqual(await r.json(), { ok: true, ready: true, model: "claude-opus-5-5" });
 });
+
+test("scanner hands over the brief and each reading as the JSON streams in", async () => {
+  const { readingScanner } = await import("../server/pipeline.js");
+  const full = JSON.stringify({ medium: "website", subject: 'a "quoted" {brace}', readings: [{ id: "x", title: "A {b} ]" }, { id: "y", title: "B \ slash" }, { id: "z", title: "C" }] });
+  const seen = [];
+  const scan = readingScanner((b) => seen.push("brief:" + b.subject), (r) => seen.push("reading:" + r.title));
+  for (let i = 0; i < full.length; i += 5) scan(full.slice(i, i + 5));
+  assert.deepEqual(seen, ['brief:a "quoted" {brace}', "reading:A {b} ]", "reading:B \ slash", "reading:C"]);
+});
+
+test("streaming understand sends brief, three readings, then the full result", async () => {
+  const { status, text } = await post("understand", { text: "a fancy bakery site", stream: true });
+  assert.equal(status, 200);
+  const evs = text.trim().split("\n").map((l) => JSON.parse(l));
+  assert.deepEqual(evs.map((e) => e.t), ["brief", "reading", "reading", "reading", "done"]);
+  assert.deepEqual(evs[0].brief.canvas, { w: 1280, h: 800 });
+  assert.deepEqual(evs.slice(1, 4).map((e) => e.reading.id), ["a", "b", "c"]);
+  assert.equal(evs[4].result.readings.length, 3);
+});
+
+test("edit reworks one element and returns markup", async () => {
+  const { status, text } = await post("edit", { brief, reading: { id: "a", title: "Q", spec: {} }, snippet: "<h1 class=\"hero\">Bread</h1>", css: ".hero{}", instruction: "make it say fresh bread" });
+  assert.equal(status, 200, text);
+  assert.match(JSON.parse(text).html, /^<h1/);
+  assert.match(mock.requests.at(-1).body.messages[0].content, /make it say fresh bread/);
+});
+
+test("hand edits are passed into the prompt stage", async () => {
+  await post("prompt", { brief, reading: { id: "a", title: "Q", spec: {} }, edits: ['Headline text changed to "Fresh daily"'] });
+  assert.match(mock.requests.at(-1).body.messages[0].content, /hand-tuned[\s\S]*Fresh daily/);
+});
