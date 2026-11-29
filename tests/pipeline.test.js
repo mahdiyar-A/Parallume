@@ -174,3 +174,13 @@ test("hand edits are passed into the prompt stage", async () => {
   await post("prompt", { brief, reading: { id: "a", title: "Q", spec: {} }, edits: ['Headline text changed to "Fresh daily"'] });
   assert.match(mock.requests.at(-1).body.messages[0].content, /hand-tuned[\s\S]*Fresh daily/);
 });
+
+test("photos rejects an empty request without searching", async () => {
+  const { status } = await post("photos", { queries: [] });
+  assert.equal(status, 400);
+});
+
+test("previews are told to request real photos by query", async () => {
+  await post("preview", { brief, reading: { id: "a", spec: {} } });
+  assert.match(mock.requests.at(-1).body.messages[0].content, /data-photo="search query"/);
+});

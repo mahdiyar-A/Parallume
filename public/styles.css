@@ -275,9 +275,19 @@ button.chip.on { background: var(--ink); color: var(--paper); border-color: var(
 .pb:hover { border-color: var(--red); color: var(--red); }
 .pc { width: 22px; height: 22px; border-radius: 50%; border: 1px solid rgba(22, 19, 15, .2); padding: 0; transition: transform .2s var(--ease); }
 .pc:hover { transform: scale(1.18); }
-.pc.none { background: linear-gradient(135deg, transparent 45%, var(--red) 45% 55%, transparent 55%), var(--paper); }
+.pc.pc-none { background: linear-gradient(135deg, transparent 45%, var(--red) 45% 55%, transparent 55%), var(--paper); }
 .pop-ai { border-top: 1px solid var(--line); padding-top: 10px; display: flex; flex-direction: column; gap: 8px; }
 .pop-chips { display: flex; flex-wrap: wrap; gap: 5px; }
 .pop-chips .chip { font-size: 12px; padding: 2px 9px; }
 .pop-ai form { display: flex; gap: 6px; }
 .pop-ai input { flex: 1; border: 0; border-bottom: 1px solid var(--line); background: none; outline: none; font: italic 15px var(--serif); padding: 4px 0; color: var(--ink); }
+
+.pop-tabs { display: flex; gap: 2px; border-bottom: 1px solid var(--line); margin: 0 -14px; padding: 0 10px; }
+.pop-tabs button { border: 0; background: none; padding: 7px 9px 8px; font: 500 12.5px var(--sans); color: var(--muted); border-bottom: 2px solid transparent; margin-bottom: -1px; }
+.pop-tabs button.on { color: var(--ink); border-bottom-color: var(--red); }
+.pop-page { display: flex; flex-direction: column; gap: 9px; }
+.seg.mini { border-color: var(--line); }
+.seg.mini button { padding: 3px 10px; font-size: 12px; }
+.pc.custom { position: relative; overflow: hidden; background: conic-gradient(#e4442b, #f2b21b, #2f7a4a, #2b6bd8, #9b3fd1, #e4442b); cursor: pointer; display: inline-block; }
+.pc.custom input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+.pop-note { margin: 0; color: var(--muted); font-size: 12px; }

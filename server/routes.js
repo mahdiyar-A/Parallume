@@ -1,5 +1,6 @@
 // HTTP handlers shared by the local server and the Vercel functions in api/.
 import { understand, refine, preview, prompt, edit, describeError, model, UserError } from "./pipeline.js";
+import { photos } from "./photos.js";
 
 const MAX_BODY = 256 * 1024;
 
@@ -25,7 +26,7 @@ function sendJSON(res, status, data) {
   res.end(JSON.stringify(data));
 }
 
-const JSON_STAGES = { understand, refine, prompt, edit };
+const JSON_STAGES = { understand, refine, prompt, edit, photos };
 
 export async function handle(name, req, res) {
   if (name === "health") {

@@ -1,6 +1,6 @@
 // Parallume front end: ask → three readings (live previews) → shape one → prompts.
 
-import { EditableDoc, EDITOR_SCRIPT, describeEl, kindOf, AI_CHIPS } from "./editor.js?v=6";
+import { EditableDoc, EDITOR_SCRIPT, describeEl, kindOf, AI_CHIPS } from "./editor.js?v=9";
 
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
@@ -124,6 +124,42 @@ function paint(frame, html) {
   back.srcdoc = /<head[^>]*>/i.test(html) ? html.replace(/<head[^>]*>/i, (m) => m + noBar) : noBar + html;
 }
 
+// ----- real photos: <img data-photo="query"> gets a stock photo URL -----
+
+const PHOTO_RE = /<img\b[^>]*\bdata-photo="([^"]+)"[^>]*>/gi;
+const photoCache = {};       // query -> url | null
+const photoPending = new Map(); // query -> promise
+
+function photoQueries(html) {
+  return [...new Set([...html.matchAll(PHOTO_RE)].map((m) => m[1]).filter((q) => !q.includes("${")))];
+}
+
+function loadPhotos(queries) {
+  const need = queries.filter((q) => !(q in photoCache) && !photoPending.has(q));
+  if (need.length) {
+    const orientation = S.brief?.canvas && S.brief.canvas.h > S.brief.canvas.w ? "portrait" : "landscape";
+    const job = post("/api/photos", { queries: need, orientation })
+      .then((out) => { for (const q of need) photoCache[q] = out.photos?.[q.replace(/&amp;/g, "&").replace(/&quot;/g, '"').replace(/&#39;/g, "'")] ?? out.photos?.[q] ?? null; })
+      .catch(() => { for (const q of need) photoCache[q] = null; })
+      .finally(() => need.forEach((q) => photoPending.delete(q)));
+    need.forEach((q) => photoPending.set(q, job));
+  }
+  return Promise.all(queries.map((q) => photoPending.get(q)).filter(Boolean));
+}
+
+function fillPhotos(html) {
+  return html.replace(PHOTO_RE, (tag, q) => {
+    const url = photoCache[q];
+    if (!url || /\ssrc=/i.test(tag)) return tag;
+    return tag.replace(/<img\b/i, `<img src="${url}" referrerpolicy="no-referrer"`);
+  });
+}
+
+async function withPhotos(html) {
+  await loadPhotos(photoQueries(html));
+  return fillPhotos(html);
+}
+
 function showError(frame, msg, retry) {
   frame.insertAdjacentHTML("beforeend", `<div class="err"><div>${esc(msg)}<br><button class="link" type="button">Try again</button></div></div>`);
   $(".err button", frame).onclick = (e) => {
@@ -145,7 +181,8 @@ async function streamPreview(reading, frame) {
     timer = null;
     last = Date.now();
     const html = cleanHTML(raw);
-    if (/<\/style>/i.test(html)) paint(frame, html);
+    loadPhotos(photoQueries(html));
+    if (/<\/style>/i.test(html)) paint(frame, fillPhotos(html));
   };
   try {
     const res = await fetch("/api/preview", {
@@ -177,7 +214,7 @@ async function streamPreview(reading, frame) {
     }
     clearTimeout(timer);
     if (failed) throw new Error(failed);
-    const html = cleanHTML(raw);
+    const html = await withPhotos(cleanHTML(raw));
     if (!/<\w/.test(html)) throw new Error("The preview came back empty.");
     S.html[reading.id] = html;
     paint(frame, html);
@@ -589,50 +626,105 @@ function closePop() {
   S.pop = null;
 }
 
+const MOTION_CSS = `@keyframes plFloat{50%{transform:translateY(-8px)}}@keyframes plPulse{50%{transform:scale(1.045)}}@keyframes plGlow{50%{filter:brightness(1.25) drop-shadow(0 0 14px currentColor)}}@keyframes plSway{25%{transform:rotate(-2.5deg)}75%{transform:rotate(2.5deg)}}`;
+
+// Each choice: [label, css, words for the prompt]
+const POLISH = {
+  weight: [["Light", { "font-weight": "300" }], ["Regular", { "font-weight": "400" }], ["Bold", { "font-weight": "700" }], ["Black", { "font-weight": "900" }]],
+  case: [["Aa", { "text-transform": "none" }, "sentence case"], ["AA", { "text-transform": "uppercase" }, "all caps"], ["aa", { "text-transform": "lowercase" }, "lowercase"]],
+  align: [["Left", { "text-align": "left" }], ["Center", { "text-align": "center" }], ["Right", { "text-align": "right" }]],
+  tracking: [["Tight", { "letter-spacing": "-0.03em" }, "tight letter-spacing (-0.03em)"], ["Normal", { "letter-spacing": "0" }, "normal letter-spacing"], ["Wide", { "letter-spacing": "0.12em" }, "wide letter-spacing (0.12em)"]],
+  corners: [["Sharp", { "border-radius": "0" }, "sharp corners"], ["Soft", { "border-radius": "10px" }, "10px rounded corners"], ["Pill", { "border-radius": "999px" }, "pill-shaped corners"]],
+  shadow: [["None", { "box-shadow": "none" }, "no shadow"], ["Soft", { "box-shadow": "0 18px 40px -12px rgba(0,0,0,.35)" }, "a soft deep shadow"], ["Hard", { "box-shadow": "6px 6px 0 currentColor" }, "a hard offset shadow"]],
+  padding: [["Snug", { padding: "8px 14px" }, "snug padding"], ["Roomy", { padding: "20px 32px" }, "roomy padding"], ["Huge", { padding: "40px 56px" }, "generous padding"]],
+  motion: [["Still", { animation: "none" }, "no animation"], ["Float", { animation: "plFloat 4s ease-in-out infinite" }, "a slow 4s float"], ["Pulse", { animation: "plPulse 2.2s ease-in-out infinite" }, "a gentle 2.2s pulse"], ["Glow", { animation: "plGlow 2.8s ease-in-out infinite" }, "a soft 2.8s glow"], ["Sway", { animation: "plSway 5s ease-in-out infinite" }, "a slow 5s sway"]],
+};
+const POLISH_NAME = { weight: "Weight", case: "Case", align: "Align", tracking: "Spacing", corners: "Corners", shadow: "Shadow", padding: "Padding", motion: "Motion" };
+
 function openPop(info) {
   $(".pop")?.remove();
   const sp = S.chosen.spec, kind = kindOf(info), label = describeEl(info);
   S.pop = { info };
-  const swatches = (op) => sp.palette.map((c) => `<button type="button" class="pc" data-op="${op}" data-v="${c.hex}" title="${esc(c.name)}" style="background:${c.hex}"></button>`).join("");
+  const swatches = (op) => sp.palette.map((c) => `<button type="button" class="pc" data-op="${op}" data-v="${c.hex}" title="${esc(c.name)} ${c.hex}" style="background:${c.hex}"></button>`).join("")
+    + `<label class="pc custom" title="Any color"><input type="color" data-op="${op}" value="#e4442b"></label>`;
+  const seg = (key) => `<div class="pop-row"><span>${POLISH_NAME[key]}</span><div class="seg mini">${POLISH[key].map((c, i) => `<button type="button" data-polish="${key}" data-i="${i}">${c[0]}</button>`).join("")}</div></div>`;
+  const tabs = [
+    ["text", "Text"], ["color", "Color"], ["shape", "Shape"], ["motion", "Motion"], ["ai", "AI"],
+  ];
+  const first = kind === "text" ? "text" : kind === "graphic" ? "color" : kind === "action" ? "shape" : "ai";
   const pop = document.createElement("div");
   pop.className = "pop";
   pop.innerHTML = `
     <div class="pop-h"><b>${label}</b><span>${esc(info.font)} · ${Math.round(info.size)}px</span><button type="button" class="pop-x" aria-label="Close">×</button></div>
-    ${info.hasText ? `<button type="button" class="pop-main" data-op="text">Edit text on the design</button>` : ""}
-    <div class="pop-row"><span>Size</span><button type="button" class="pb" data-op="size" data-v="0.85">Smaller</button><button type="button" class="pb" data-op="size" data-v="1.18">Bigger</button></div>
-    <div class="pop-row"><span>Color</span>${swatches("color")}</div>
-    <div class="pop-row"><span>Fill</span>${swatches("bg")}<button type="button" class="pc none" data-op="bg" data-v="transparent" title="No fill"></button></div>
-    <div class="pop-row"><span>Font</span><button type="button" class="pb" data-op="font" data-v="display">${esc(sp.typography.display)}</button><button type="button" class="pb" data-op="font" data-v="body">${esc(sp.typography.body)}</button></div>
-    <div class="pop-row"><span></span><button type="button" class="pb" data-op="hide">Hide it</button></div>
-    <div class="pop-ai">
+    <div class="pop-tabs">${tabs.map(([k, l]) => `<button type="button" data-tab="${k}" class="${k === first ? "on" : ""}">${l}</button>`).join("")}</div>
+    <div class="pop-page" data-page="text">
+      ${info.hasText ? `<button type="button" class="pop-main" data-op="text">Edit text on the design</button>` : ""}
+      <div class="pop-row"><span>Size</span><div class="seg mini"><button type="button" data-op="size" data-v="0.8">−−</button><button type="button" data-op="size" data-v="0.92">−</button><button type="button" data-op="size" data-v="1.1">+</button><button type="button" data-op="size" data-v="1.3">++</button></div></div>
+      ${seg("weight")}${seg("case")}${seg("align")}${seg("tracking")}
+      <div class="pop-row"><span>Font</span><button type="button" class="pb" data-op="font" data-v="display">${esc(sp.typography.display)}</button><button type="button" class="pb" data-op="font" data-v="body">${esc(sp.typography.body)}</button></div>
+    </div>
+    <div class="pop-page" data-page="color">
+      <div class="pop-row"><span>Text</span>${swatches("color")}</div>
+      <div class="pop-row"><span>Fill</span>${swatches("bg")}<button type="button" class="pc pc-none" data-op="bg" data-v="transparent" title="No fill"></button></div>
+      <div class="pop-row"><span>Border</span>${swatches("border")}<button type="button" class="pc pc-none" data-op="border" data-v="none" title="No border"></button></div>
+      <div class="pop-row"><span>Fade</span><div class="seg mini"><button type="button" data-op="opacity" data-v="1">100%</button><button type="button" data-op="opacity" data-v="0.75">75%</button><button type="button" data-op="opacity" data-v="0.5">50%</button></div></div>
+    </div>
+    <div class="pop-page" data-page="shape">
+      ${seg("corners")}${seg("shadow")}${seg("padding")}
+      <div class="pop-row"><span></span><button type="button" class="pb" data-op="hide">Hide it</button></div>
+    </div>
+    <div class="pop-page" data-page="motion">${seg("motion")}<p class="pop-note">Runs on this element only. Prompts will describe it.</p></div>
+    <div class="pop-page" data-page="ai">
       <div class="pop-chips">${AI_CHIPS[kind].map((c) => `<button type="button" class="chip" data-ai="${esc(c)}">${esc(c)}</button>`).join("")}</div>
-      <form><input maxlength="300" placeholder="Or tell AI what to change here…"><button type="submit" class="pb">Go</button></form>
+      <form><input maxlength="300" placeholder="Tell AI what to change here…"><button type="submit" class="pb">Go</button></form>
     </div>`;
   document.body.append(pop);
+  const showTab = (k) => {
+    pop.querySelectorAll("[data-tab]").forEach((b) => b.classList.toggle("on", b.dataset.tab === k));
+    pop.querySelectorAll(".pop-page").forEach((p) => (p.hidden = p.dataset.page !== k));
+    place();
+  };
+  pop.querySelectorAll("[data-tab]").forEach((b) => (b.onclick = () => showTab(b.dataset.tab)));
 
   // Place it next to the element, in page coordinates.
-  const fr = S.frame.getBoundingClientRect();
-  const s = fr.width / Number(getComputedStyle(S.frame).getPropertyValue("--w"));
-  const r = info.rect;
-  const pw = pop.offsetWidth, ph = pop.offsetHeight;
-  let x = fr.left + (r.x + r.w) * s + 14;
-  if (x + pw > innerWidth - 12) x = fr.left + r.x * s - pw - 14;
-  if (x < 12) x = Math.min(innerWidth - pw - 12, Math.max(12, fr.left + r.x * s));
-  let y = fr.top + r.y * s;
-  y = Math.max(12, Math.min(innerHeight - ph - 12, y));
-  pop.style.left = x + scrollX + "px";
-  pop.style.top = y + scrollY + "px";
+  function place() {
+    const fr = S.frame.getBoundingClientRect();
+    const s = fr.width / Number(getComputedStyle(S.frame).getPropertyValue("--w"));
+    const r = info.rect;
+    const pw = pop.offsetWidth, ph = pop.offsetHeight;
+    let x = fr.left + (r.x + r.w) * s + 14;
+    if (x + pw > innerWidth - 12) x = fr.left + r.x * s - pw - 14;
+    if (x < 12) x = Math.min(innerWidth - pw - 12, Math.max(12, fr.left + r.x * s));
+    const y = Math.max(12, Math.min(innerHeight - ph - 12, fr.top + r.y * s));
+    pop.style.left = x + scrollX + "px";
+    pop.style.top = y + scrollY + "px";
+  }
+  showTab(first);
 
   const send = (msg) => frameWin()?.postMessage(msg, "*");
-  const style = (css, text) => {
-    snapshot();
-    S.ed.setStyle(info.id, css);
-    send({ pl: "style", id: info.id, css });
-    record(text);
-  };
   const what = `${label}${info.text ? ` "${info.text.slice(0, 50)}"` : ""}`;
+  const style = (css, text, ids = [info.id]) => {
+    snapshot();
+    for (const id of ids) {
+      S.ed.setStyle(id, css);
+      send({ pl: "style", id, css });
+    }
+    record(`${what}: ${text}`);
+  };
+  // Text color should cover the whole element, even child spans that set their own.
+  const withKids = () => [info.id, ...[...(S.ed.el(info.id)?.querySelectorAll("[data-pl]") || [])].slice(0, 80).map((e) => e.dataset.pl)];
+  const colorName = (v) => {
+    const c = sp.palette.find((p) => p.hex.toLowerCase() === v.toLowerCase());
+    return c ? `${c.name} ${c.hex}` : v;
+  };
+  const colorOp = (op, v) => {
+    if (op === "color") style({ color: v }, `text color ${colorName(v)}`, withKids());
+    if (op === "bg") style({ background: v }, v === "transparent" ? "fill removed" : `fill ${colorName(v)}`);
+    if (op === "border") style({ border: v === "none" ? "none" : `2px solid ${v}` }, v === "none" ? "border removed" : `2px border in ${colorName(v)}`);
+  };
+
   pop.querySelector(".pop-x").onclick = closePop;
-  pop.querySelectorAll("[data-op]").forEach((b) => (b.onclick = () => {
+  pop.querySelectorAll("button[data-op]").forEach((b) => (b.onclick = () => {
     const v = b.dataset.v;
     switch (b.dataset.op) {
       case "text":
@@ -642,34 +734,49 @@ function openPop(info) {
         S.pop = null;
         break;
       case "size": {
-        const px = Math.round(info.size * Number(v));
+        const px = Math.max(6, Math.round(info.size * Number(v)));
         info.size = px;
         pop.querySelector(".pop-h span").textContent = `${info.font} · ${px}px`;
-        style({ "font-size": px + "px" }, `${what} resized to ${px}px`);
-        break;
-      }
-      case "color": {
-        const c = sp.palette.find((p) => p.hex === v);
-        style({ color: v }, `${what} colored ${c?.name || ""} ${v}`.replace("  ", " "));
-        break;
-      }
-      case "bg": {
-        const c = sp.palette.find((p) => p.hex === v);
-        style({ background: v }, v === "transparent" ? `${what} fill removed` : `${what} filled with ${c?.name || ""} ${v}`.replace("  ", " "));
+        style({ "font-size": px + "px" }, `size ${px}px`);
         break;
       }
       case "font": {
         const name = v === "display" ? sp.typography.display : sp.typography.body;
         info.font = name;
-        style({ "font-family": `'${name}', ${v === "display" ? "serif" : "sans-serif"}` }, `${what} set in ${name}`);
+        pop.querySelector(".pop-h span").textContent = `${name} · ${Math.round(info.size)}px`;
+        style({ "font-family": `'${name}', ${v === "display" ? "serif" : "sans-serif"}` }, `set in ${name}`);
         break;
       }
+      case "opacity":
+        style({ opacity: v }, `opacity ${Math.round(v * 100)}%`);
+        break;
       case "hide":
-        style({ display: "none" }, `${what} removed`);
+        style({ display: "none" }, "removed");
         closePop();
         break;
+      default:
+        colorOp(b.dataset.op, v);
     }
   }));
+  pop.querySelectorAll("input[type=color][data-op]").forEach((inp) => {
+    inp.onchange = () => {
+      inp.parentElement.style.background = inp.value;
+      colorOp(inp.dataset.op, inp.value);
+    };
+  });
+  pop.querySelectorAll("[data-polish]").forEach((b) => (b.onclick = () => {
+    const [name, css, words] = POLISH[b.dataset.polish][Number(b.dataset.i)];
+    b.parentElement.querySelectorAll("button").forEach((x) => x.classList.toggle("on", x === b));
+    if (b.dataset.polish === "motion" && !S.ed.doc.querySelector("style[data-pl-anim]")) {
+      const st = S.ed.doc.createElement("style");
+      st.setAttribute("data-pl-anim", "");
+      st.textContent = MOTION_CSS;
+      S.ed.doc.head.append(st);
+      send({ pl: "addcss", css: MOTION_CSS });
+    }
+    style(css, words || `${POLISH_NAME[b.dataset.polish].toLowerCase()} ${name.toLowerCase()}`);
+  }));
+
   const runAI = async (instruction) => {
     if (!instruction) return;
     const form = pop.querySelector("form");
@@ -679,9 +786,10 @@ function openPop(info) {
     form.querySelector("button").textContent = "Working…";
     try {
       const out = await post("/api/edit", { brief: S.brief, reading: S.chosen, snippet: S.ed.snippet(info.id), css: S.ed.css(), instruction });
+      const fresh = await withPhotos(out.html);
       if (!pop.isConnected) return;
       snapshot();
-      if (!S.ed.replace(info.id, out.html)) throw new Error("Couldn't place that change.");
+      if (!S.ed.replace(info.id, fresh)) throw new Error("Couldn't place that change.");
       closePop();
       rerender();
       record(`${what}: ${out.summary || instruction}`);

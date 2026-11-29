@@ -20,6 +20,7 @@ if(sel)sel.classList.remove('pl-sel');sel=t;t.classList.remove('pl-hov');t.class
 function byId(id){return document.querySelector('[data-pl="'+id+'"]')}
 addEventListener('message',function(e){var m=e.data||{};if(!m.pl)return;
 if(m.pl==='mode'){on=m.on;if(!on)clear()}
+if(m.pl==='addcss'){var a=document.createElement('style');a.textContent=m.css;document.head.appendChild(a)}
 if(m.pl==='deselect'){if(sel)sel.classList.remove('pl-sel');sel=null}
 if(m.pl==='style'){var el=byId(m.id);if(el)for(var k in m.css)el.style.setProperty(k,m.css[k],'important')}
 if(m.pl==='text'){var el=byId(m.id);if(!el)return;el.classList.remove('pl-sel');el.contentEditable='true';el.focus();
