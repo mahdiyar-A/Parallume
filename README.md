@@ -5,6 +5,8 @@
 <p align="center">
   <a href="https://parallume.vercel.app"><b>Try Parallume live</b></a>
   &nbsp;·&nbsp;
+  <a href="https://youtu.be/JX9BEMgvHk0"><b>Watch Demo Video</b></a>
+  &nbsp;·&nbsp;
   <a href="#features">Features</a>
   &nbsp;·&nbsp;
   <a href="#run-it-locally">Run it locally</a>
